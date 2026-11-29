@@ -3,7 +3,7 @@ const {withPurchaseGoal} = require('./next-purchase');
 const {planOf} = require('./plan-diff');
 const {validateSelection} = require('./mayhem');
 const {MAX_AUGMENTS} = require('./headliners');
-const catalog = new Map(require('../data/mayhem-augments.json').augments.map(a => [a.id, a]));
+const { byId: catalog } = require('./augment-catalog');
 
 function validOffer(ids, pool) {
   return Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3

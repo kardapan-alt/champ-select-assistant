@@ -4,7 +4,7 @@ const {comparePlans} = require('./plan-diff');
 const {questFor} = require('./mayhem-quest-state');
 const rules = require('./mayhem-rules');
 const {upgradeTargets} = require('./mayhem');
-const catalog = new Map(require('../data/mayhem-augments.json').augments.map(card=>[card.id,card]));
+const { byId: catalog } = require('./augment-catalog');
 
 // Guaranteed grants in Riot's 16.22 KIWI descriptions / RootSpell Gold
 // calculations. The current wallet is always reported separately from grants.

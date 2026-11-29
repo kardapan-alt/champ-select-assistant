@@ -69,3 +69,23 @@ test('odznaka nie dotyka ramki karty także w 2560×1440',()=>{
   const size={width:2560,height:1440};
   for(const b of layoutBadges(cards,comparison,size))assert.ok(b.y+badgeHeight(size)<=.2*1440-8);
 });
+
+test('niepełna oferta: odznaki dla dwóch znanych kart i „?” nad nieodczytaną',()=>{
+  const partial={partial:true,cards:[{id:100,grade:'A',status:'fit',warnings:[]},{id:null,status:'unread',grade:null,warnings:[]},{id:102,grade:'C',status:'conditional',warnings:[]}]};
+  const shown=[cards[0],{...cards[1],id:null},cards[2]];
+  const badges=layoutBadges(shown,partial,{width:1920,height:1080});
+  assert.deepEqual(badges.map(b=>b.grade),['A','?','C']);
+  assert.equal(badges[1].note,'nie odczytano');
+});
+
+test('compareKnown ocenia dwie znane karty bez „polecanego” i nie zgaduje przy jednej',()=>{
+  const {compareKnown}=require('../src/mayhem-compare');
+  const engine=require('../src/engine'),data=require('../data/champions.json');
+  const game=require('../src/gamedata').buildGameData(require('../data/catalog.json'));
+  const cat=require('../data/mayhem-augments.json').augments.filter(a=>a.pools.includes('KIWI'));
+  const ctx={champion:engine.champInfo('Ahri',game,data),selection:{augments:[],owned:[],completed:[],effects:{}},build:{items:[]},game,pool:'KIWI',enemy:{}};
+  const r=compareKnown([cat[0].id,null,cat[1].id],ctx);
+  assert.equal(r.cards.length,3);assert.equal(r.cards[1].status,'unread');
+  assert.ok(r.cards.every(c=>!c.recommended));
+  assert.equal(compareKnown([cat[0].id,null,null],ctx),null);
+});

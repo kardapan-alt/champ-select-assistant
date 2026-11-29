@@ -1,9 +1,13 @@
-# Wydanie: po wypchnięciu tagu v* (np. v0.6.1) buduje instalator i wersję portable na Windowsie
-# i publikuje je jako wydanie na GitHubie. Z tego wydania aplikacja pobiera aktualizacje.
+# Wydanie: buduje instalator i wersję portable na Windowsie i publikuje je jako wydanie na GitHubie.
+# Z tego wydania aplikacja pobiera aktualizacje. Dwa sposoby uruchomienia:
+# - przycisk: Actions → Wydanie → Run workflow (gałąź main). Tag v<wersja> powstaje z package.json
+#   dopiero po przejściu testów;
+# - ręcznie: wypchnięcie tagu v* (np. git push origin v0.6.49).
 name: Wydanie
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -15,16 +19,36 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Numer wydania
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME nie zgadza się z wersją $version w package.json."; exit 1
+          fi
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "::error::Wersja $version jest już wydana. Podnieś numer wersji w package.json."; exit 1
+          fi
+          echo "RELEASE_TAG=$version" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm ci
       - run: npm test
       - name: Testy zgłoszonych buildów
         run: npm run test:reports
       - name: Zakupy w Practice Tool i SoloQ
         run: node node_modules/electron/cli.js test/first-shop-smoke.cjs
+      - name: Tag wydania (przycisk w Actions)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
+            git tag "$RELEASE_TAG" && git push origin "$RELEASE_TAG"
+          fi
       - run: npx electron-builder --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Opis wydania
-        run: gh release edit $env:GITHUB_REF_NAME --notes-file build/release-notes.md
+        run: gh release edit $env:RELEASE_TAG --notes-file build/release-notes.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -42,7 +42,7 @@ const overlayVisible=()=>settings.augmentOverlay!==false && augmentClicks.active
 const augmentOffers=require('./augment-offers');
 const {testOfferScreenshot}=require('./augment-screenshot');
 const screenshotOcr=new WindowsOcr();
-const {compareAugments}=require('./mayhem-compare');
+const {compareAugments,compareKnown}=require('./mayhem-compare');
 const {activationFor,questProgress}=require('./mayhem-cost');
 const {headlinerView}=require('./headliners');
 const {synergies}=require('./augment-synergies');
@@ -66,7 +66,8 @@ let mayhemFavorites;
 const {AugmentTrace}=require('./augment-trace');
 const offerTracker=new augmentOffers.OfferTracker(traceAugment);
 const offerHistory=require('./offer-history');
-const visionCatalog=require('../data/mayhem-augments.json').augments;
+const augmentCatalog=require('./augment-catalog');
+const visionCatalog=augmentCatalog.augments;
 const visionConsensus = new augmentVision.Consensus();
 let visionConfig = null, visionRevision = 0, visionToken = '', visionLastFrame = 0;
 const { isAram, modeFromFlow } = require('./modes');
@@ -359,12 +360,14 @@ async function tick() {
     if (phase==='InProgress') desktop?.setBookmarkGame(
       Number(flow?.gameData?.queue?.id)===420 && modeFromFlow(flow)==='classic' ? validGameId(flow.gameData.gameId) : null);
     desktop?.observePhase(active && currentMode === 'unsupported' ? 'Unsupported' : phase);
+    if (game && currentMode === 'mayhem') refreshAugmentCatalog(lcu);
     if (active && currentMode === 'unsupported') return send({ status:'unsupported', mode:currentMode, phase });
     if (!game) {
       game = await loadGameData(lcu).catch(() => null);
       if (!game) return send({ status: 'loading' });
       recomputeData();
       loadMeta();
+      refreshAugmentCatalog(lcu);
     }
     if (LOADING_PHASES.includes(phase)) {
       lastSessionJson = '';
@@ -685,8 +688,9 @@ function finalWithEnemies(me,lane) {
         }
         if(comparison)for(const card of comparison.cards)card.activation=activationFor(card,{...costs,enemy,champion,offerSnapshot});
         build.mayhem.comparison=comparison?{...comparison,provisional:!current.stable,held:current.held,paused:!augmentClicks.active()}:null;
-        if(comparison)augmentOverlay?.update(shownCards,comparison);else augmentOverlay?.clear();
-      } else augmentOverlay?.clear();
+        if(comparison)augmentOverlay?.update(shownCards,comparison);else showPartialOverlay(current,s,alias,build);
+      } else if(visible) showPartialOverlay(current,s,alias,build);
+      else augmentOverlay?.clear();
     }
     const insightContext={key:`${loading.gameId||loading.sessionId}:${alias}:${currentMode}`,status:liveStatus,
       liveAt:loading.liveAt,enemiesAt:loading.enemiesAt,enemies:s.liveEnemies,inventory:s.liveInventory,
@@ -949,6 +953,25 @@ function autoExportItemSetForLoading() {
   if (!s) return;
   const alias = game.championsById.get(me.championId)?.alias;
   runAutoItemSet(alias, s, [alias, ...s.enemies.map((e) => e.championId), statsKey(alias), choiceKey(alias, s), JSON.stringify(choicesStore.get(alias, s))].join(':'));
+}
+
+// Bieżące karty Mayhem z klienta: nowe augmenty z patcha są rozpoznawane bez aktualizacji aplikacji.
+let augmentCatalogClient = null, augmentCatalogRetryAt = 0;
+async function refreshAugmentCatalog(client) {
+  if (!client || augmentCatalogClient === client || Date.now() < augmentCatalogRetryAt) return;
+  augmentCatalogClient = client;
+  try {
+    const [lists, cards] = await Promise.all([
+      client.get('/lol-game-data/assets/v1/augment-lists.json'),
+      client.get('/lol-game-data/assets/v1/cherry-augments.json'),
+    ]);
+    const version = game?.provenance?.version;
+    const result = augmentCatalog.mergeLive(lists, cards, { patch: patchOf(version) });
+    if (result.added || result.renamed) log(`katalog augmentów z klienta: ${result.active} aktywnych, nowe ${result.added}, inne nazwy ${result.renamed}`);
+  } catch (err) {
+    if (augmentCatalogClient === client) { augmentCatalogClient = null; augmentCatalogRetryAt = Date.now() + 60000; }
+    log(`katalog augmentów z klienta: ${err.message}`);
+  }
 }
 
 const wrap = (fn) => async (_e, ...args) => {
@@ -1369,6 +1392,16 @@ function visionStatus(status,error=null) {
   if(!loading || loading.visionStatus===status&&loading.visionError===error&&!loadingDirty)return;
   loading.visionStatus=status;loading.visionError=error;loadingDirty=false;send(buildLoadingView());
 }
+// Dwie odczytane karty i jedna nieczytelna: odznaki dla znanych, „?” nad trzecią.
+function showPartialOverlay(current,s,alias,build){
+  const cards=current?.cards;
+  if(!augmentOverlay||!cards||cards.length!==3||cards.filter(c=>c.id).length<2)return augmentOverlay?.clear();
+  try{
+    const enemy=engine.teamProfile(s.enemies.filter(e=>e.championId).map(e=>engine.champInfo(game.championsById.get(e.championId)?.alias,game,data)));
+    const partial=compareKnown(cards.map(c=>c.id||null),{champion:engine.champInfo(alias,game,data),selection:s.mayhem,build,game,pool:s.mayhemPool,enemy});
+    if(partial)augmentOverlay.update(cards,partial);else augmentOverlay.clear();
+  }catch(err){log(`nakładka (niepełna oferta): ${err.message}`);augmentOverlay.clear();}
+}
 function currentAugmentTrace(){
   const key=mayhemSession?.value?.key;
   if(!key || !loading || currentMode!=='mayhem' || String(loading.gameId||loading.sessionId)!==String(mayhemSession.value.gameId))return null;
@@ -1585,8 +1618,8 @@ async function readAutomaticAugment(input,state){
     const id=canTrack?offerTracker.observe({...detected,grid,at:input.at,aspect,active:true,readMs}):null;
     display.observe(cards,input.at,aspect,grid,detected.candidates);
     const shown=display.current;
-    if(detected.cards?.length===3&&detected.cards.every(c=>c.id)
-      ||shown&&!shown.held&&shown.at===input.at&&shown.cards.every(c=>c.id))loading.overlayCardsAt=input.at;
+    const readable=list=>list?.length===3&&list.filter(c=>c.id).length>=2;
+    if(readable(cards)||shown&&!shown.held&&shown.at===input.at&&readable(shown.cards))loading.overlayCardsAt=input.at;
     else if(!cards&&!shown)loading.overlayCardsAt=0;
     augmentOverlay?.tick();
     if(display.uiKey!==uiKey)loadingDirty=true;

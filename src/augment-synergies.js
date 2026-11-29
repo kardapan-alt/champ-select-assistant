@@ -1,4 +1,4 @@
-const catalog=require('../data/mayhem-augments.json').augments;
+const {augments:catalog}=require('./augment-catalog');
 const rules=require('./mayhem-rules');
 const key=a=>a.api.replace(/^ARAM_/,'');
 // Explicit effect interactions, separate from two augments merely preferring the same item.

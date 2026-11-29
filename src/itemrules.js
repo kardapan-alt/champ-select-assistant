@@ -57,8 +57,16 @@ function redundantSpellblade(id, selected) {
   return SPELLBLADE.has(id) && selected.some(other => other !== id && SPELLBLADE.has(other));
 }
 
+// Przedmioty z Grievous Wounds (także warianty map, np. 773075 = Thornmail w ARAM).
+// Drugi taki przedmiot w buildzie nie dokłada antyleczenia, więc proponujemy najwyżej jeden.
+const ANTIHEAL = new Set([3075, 6609, 3033, 3165, 3011, 3123, 3916, 3076]);
+const isAntiheal = id => ANTIHEAL.has(Number(id) % 10000);
+function redundantAntiheal(id, selected) {
+  return isAntiheal(id) && selected.some(other => Number(other) !== Number(id) && isAntiheal(other));
+}
+
 // Statistical endpoints also report the automatic transformation, not a shop purchase.
 const PURCHASE_FORM = {3040:3003,3042:3004,3121:3119,2530:2526};
 const purchaseItem = id => PURCHASE_FORM[Number(id)] || Number(id);
 
-module.exports = { itemAvailable, itemGivesMana, itemFitsResource, itemsCompatible, redundantSpellblade, purchaseItem };
+module.exports = { itemAvailable, itemGivesMana, itemFitsResource, itemsCompatible, redundantSpellblade, redundantAntiheal, isAntiheal, purchaseItem };

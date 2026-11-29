@@ -1,7 +1,6 @@
 const mayhem=require('./mayhem');
 const rules=require('./mayhem-rules');
-const catalog=require('../data/mayhem-augments.json').augments;
-const byId=new Map(catalog.map(a=>[a.id,a]));
+const {byId}=require('./augment-catalog');
 const {synergies}=require('./augment-synergies');
 const {itemInteraction,resourceNoteFor}=require('./mayhem-interactions');
 const {itemFitsResource, itemGivesMana}=require('./itemrules');
@@ -110,6 +109,17 @@ function compareAugments(ids,context){
   if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!byId.get(id)?.pools.includes(pool)))return null;
   return evaluateAugments(ids,context);
 }
+// Niepełna oferta (OCR nie odczytał jednej karty): ocena znanych kart w kolejności z gry,
+// a w miejscu nieodczytanej karty pusta pozycja. Bez „polecanego”, bo nie znamy całej trójki.
+function compareKnown(ids,context){
+  const pool=context?.pool||'KIWI';
+  if(!Array.isArray(ids)||ids.length!==3)return null;
+  const known=ids.filter(id=>id!=null);
+  if(known.length<2||new Set(known).size!==known.length||known.some(id=>!byId.get(id)?.pools.includes(pool)))return null;
+  const rated=evaluateAugments(known,context).cards;
+  return {partial:true,cards:ids.map(id=>id==null?{id:null,status:'unread',grade:null,warnings:[],reasons:[]}
+    :{...rated.find(c=>c.id===id),recommended:false})};
+}
 function selectedAugmentGrades(context){
   const selection=context.selection||{},pool=context.pool||'KIWI';
   return (selection.augments||[]).filter(id=>byId.get(id)?.pools.includes(pool)).map(id=>{
@@ -134,4 +144,4 @@ function nativeFit(effects,c,{noHp,noRegen,noUltimate}){
   if(!noUltimate&&has('ultimate'))return null; // No evidence about this champion's dependence on R.
   return null;
 }
-module.exports={compareAugments,selectedAugmentGrades,gradeFor};
+module.exports={compareAugments,compareKnown,selectedAugmentGrades,gradeFor};

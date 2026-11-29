@@ -1,7 +1,6 @@
 const { itemAvailable, itemFitsResource, itemsCompatible } = require('./itemrules');
 const { isBootItem } = require('./rolequests');
-const catalog = require('../data/mayhem-augments.json');
-const byId = new Map(catalog.augments.map(a => [a.id, a]));
+const { data: catalog, byId } = require('./augment-catalog');
 const { buildProfile, offDamageItem } = require('./mayhem-profile');
 const EFFECTS = {
   health: 'Skalowanie ze zdrowiem', onhit: 'Efekty on-hit / autoataki', attacks: 'Premie do zwykłych ataków', ap: 'Skalowanie z AP', ad: 'Skalowanie z AD',

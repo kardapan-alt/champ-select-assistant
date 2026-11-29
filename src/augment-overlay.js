@@ -15,11 +15,12 @@ function layoutBadges(cards,comparison,size){
   if(!size||!(size.width>0)||!(size.height>0))return [];
   return cards.map((card,i)=>{
     const rating=comparison.cards[i],r=card?.rect;
-    if(!rating||!r||rating.id!==card.id||![r.x,r.y,r.w,r.h].every(Number.isFinite))return null;
+    if(!rating||!r||(rating.id??null)!==(card.id??null)||![r.x,r.y,r.w,r.h].every(Number.isFinite))return null;
+    const unread=rating.id==null;
     const grade=rating.grade||null;
     const width=Math.max(56,Math.round(r.w*size.width*.62));
     return {
-      id:card.id,grade:grade||'—',color:grade?GRADE_COLORS[grade]:'#9aa0a6',recommended:!!rating.recommended,
+      id:card.id??null,grade:unread?'?':grade||'—',color:grade?GRADE_COLORS[grade]:'#9aa0a6',recommended:!!rating.recommended,
       status:rating.status,note:shortNote(rating),
       x:Math.round((r.x+r.w/2)*size.width-width/2),
       // Cała odznaka (z obramowaniem) kończy się wyraźnie nad ramką karty, żeby nie zasłaniać jej krawędzi.
@@ -29,6 +30,7 @@ function layoutBadges(cards,comparison,size){
   }).filter(Boolean);
 }
 function shortNote(rating){
+  if(rating.status==='unread')return 'nie odczytano';
   if(rating.status==='unknown')return 'brak oceny';
   if(rating.status==='independent')return 'działa niezależnie';
   if(rating.status==='selected')return 'już wybrany';
