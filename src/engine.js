@@ -799,6 +799,7 @@ function startingItems(ctx, data) {
   return picks;
 }
 
+const STACKING_ITEMS = new Set([3084, 6657, 3041]);
 const FIXED_CORE = 2; // spokojny draft: 2 itemy bazowe; mocne zagrożenie: pierwszy item + wcześniejsza odpowiedź
 
 function tankDefense(enemy, game, tank) {
@@ -1055,6 +1056,16 @@ function buildFor(alias, state, game, data) {
     return { ...item(id), why: critCore && id === 3031 ? 'wzmocnienie już kupionych przedmiotów pod kryty' : sit ? reasonFor(sit) : 'rdzeń championa',
       priority:critCore && id === 3031, situational: !!sit, source: 'core' };
   }), ...chosen.map(c => ({ ...item(c.id), why: c.why, priority: c.priority, situational: c.situational, source: c.augmented ? 'augment' : c.situational ? 'rule' : c.popular ? 'stats' : 'core' }))];
+  // Heartsteel, Rod of Ages i Mejai rosną z czasem: każda minuta zwłoki to mniej stacków,
+  // więc taki przedmiot jest pierwszym zakupem spośród jeszcze niekupionych (także w wariantach map, np. 773084).
+  // Wyjątek: przyspieszony przedmiot wymagany przez wybrany augment (np. ulepszenie IE) zostaje przed nim.
+  const stacking = automatic.findIndex(it => STACKING_ITEMS.has(Number(it.id) % 10000));
+  let lead = 0;
+  while (lead < automatic.length && automatic[lead].source === 'augment' && automatic[lead].priority) lead++;
+  if (stacking > lead) {
+    const [it] = automatic.splice(stacking, 1);
+    automatic.splice(lead, 0, { ...it, priority: true, why: `${it.why && !['rdzeń championa','popularny w tym patchu'].includes(it.why) ? it.why + '; ' : ''}rośnie z czasem — kup jak najwcześniej` });
+  }
   const finalItems = Array.from({ length: fullBuild }, (_, slot) => {
     const pin = pins.find(p => p.slot === slot);
     return pin ? { ...item(pin.id), why: purchased.includes(pin.id) ? 'Już posiadasz — zachowany w buildzie' : 'Twój przypięty wybór', owned:purchased.includes(pin.id), pinned: true, source: purchased.includes(pin.id) ? 'owned' : 'pinned', slot } : automatic.length ? { ...automatic.shift(), slot } : null;

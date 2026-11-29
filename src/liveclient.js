@@ -91,7 +91,8 @@ class LiveClient {
     } : null;
     const outcome=require('./match-result').fromLiveEvents(snapshot.events,stats.gameTime);
     const training = options.training === true ? {trainingScores:require('./training').trainingScores(own.scores)} : {};
-    return { status:'live', inventory, gold, enemies, ...(scoreboard ? {scoreboard} : {}), gameTime:stats.gameTime, ...training, ...(outcome?{outcome}:{}) };
+    const identities = options.allies ? scoreboardIdentities(players, own, options.allies, options.enemies, game) : [];
+    return { status:'live', inventory, gold, enemies, ...(scoreboard ? {scoreboard} : {}), ...(identities.length ? {identities} : {}), gameTime:stats.gameTime, ...training, ...(outcome?{outcome}:{}) };
   }
 }
 
@@ -115,6 +116,27 @@ function teamScores(players, team, expected = [], game) {
     if (kda || cs !== null) rows[id] = {kda, cs};
   }
   return rows;
+}
+
+// Riot ID widoczne na tablicy wyników tego meczu dla graczy, których klient nie oznaczył
+// jako widocznych, ale którzy też nie ukryli nazwy (np. brak znacznika w sesji gry).
+// Tylko jednoznaczne dopasowanie po championie w swojej drużynie.
+function scoreboardIdentities(players, own, allies = [], enemies = [], game) {
+  if (!['ORDER','CHAOS'].includes(own?.team)) return [];
+  const out = [];
+  for (const [side, expected, team] of [['ally', allies, own.team], ['enemy', enemies, own.team === 'ORDER' ? 'CHAOS' : 'ORDER']]) {
+    const teammates = players.filter(p => p.team === team);
+    for (const player of expected || []) {
+      if (!player.anonymous || player.hidden || player.isMe) continue;
+      const alias = game.championsById.get(player.championId)?.alias;
+      if (!alias || expected.filter(p => p.championId === player.championId).length !== 1) continue;
+      const matches = teammates.filter(p => matchesChampion(p, alias));
+      if (matches.length !== 1) continue;
+      const gameName = String(matches[0].riotIdGameName || '').trim(), tagLine = String(matches[0].riotIdTagLine || '').trim();
+      if (gameName && tagLine) out.push({ side, championId: player.championId, gameName, tagLine });
+    }
+  }
+  return out;
 }
 
 function enemyInventories(players, own, expected, game, mode) {
@@ -155,4 +177,4 @@ function componentCredit(id, inventory, game) {
   return visit(id);
 }
 
-module.exports = { LiveClient, inventoryOf, componentCredit };
+module.exports = { LiveClient, inventoryOf, componentCredit, scoreboardIdentities };

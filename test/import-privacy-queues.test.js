@@ -103,3 +103,26 @@ test('Practice Tool wymaga identyfikatora treningu, trybu gry i mapy Summoner’
     assert.equal(modeFromFlow(scenario),'unsupported',JSON.stringify(scenario));
   }
 });
+
+test('UNHIDDEN to widoczna nazwa; brak znacznika da się uzupełnić z tablicy wyników, ukryta nazwa nigdy',async()=>{
+  const {readLoadingPlayers,visibilityStats}=require('../src/players');
+  const {scoreboardIdentities}=require('../src/liveclient');
+  const game=require('../src/gamedata').buildGameData(require('../data/catalog.json'));
+  const id=a=>game.championsByAlias.get(a).id;
+  const me={puuid:'self',gameName:'Ja',tagLine:'PL'};
+  const flow={gameData:{teamOne:[{puuid:'self',championId:id('TahmKench')},{puuid:'a',championId:id('Talon'),gameName:'Ally',tagLine:'EUNE',nameVisibilityType:'UNHIDDEN'}],
+    teamTwo:[{puuid:'b',championId:id('Lux')},{puuid:'c',championId:id('Karthus'),nameVisibilityType:'HIDDEN'}]}};
+  const lcu={get:async path=>path.endsWith('/session')?flow:path.endsWith('current-summoner')?me:{region:'EUNE'}};
+  const r=await readLoadingPlayers(lcu);
+  assert.equal(r.allies[1].gameName,'Ally');assert.equal(r.allies[1].anonymous,false);
+  const [lux,karthus]=r.enemies;
+  assert.equal(lux.anonymous,true);assert.equal(lux.hidden,false);
+  assert.equal(karthus.hidden,true);
+  const board=[{team:'ORDER',rawChampionName:'game_character_displayname_TahmKench',riotIdGameName:'Ja',riotIdTagLine:'PL'},
+    {team:'CHAOS',rawChampionName:'game_character_displayname_Lux',riotIdGameName:'LuxMain',riotIdTagLine:'EUN1'},
+    {team:'CHAOS',rawChampionName:'game_character_displayname_Karthus',riotIdGameName:'Secret',riotIdTagLine:'X'}];
+  const ids=scoreboardIdentities(board,board[0],r.allies,r.enemies,game);
+  assert.deepEqual(ids,[{side:'enemy',championId:id('Lux'),gameName:'LuxMain',tagLine:'EUN1'}],'tylko Lux; ukryty Karthus pominięty');
+  const stats=visibilityStats(flow.gameData);
+  assert.ok(Object.keys(stats).every(k=>!/Ally|LuxMain|Secret/.test(k)),'diagnostyka bez nazw');
+});

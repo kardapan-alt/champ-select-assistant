@@ -5,7 +5,7 @@ const { findCredentials, LcuClient } = require('./lcu');
 const { loadGameData, loadMastery } = require('./gamedata');
 const engine = require('./engine');
 const { OpggProvider, mergeStats } = require('./opgg');
-const { LOADING_PHASES, readLoadingPlayers, playerCard, playerKey, refreshPlayerStats } = require('./players');
+const { LOADING_PHASES, readLoadingPlayers, visibilityStats, playerCard, playerKey, refreshPlayerStats } = require('./players');
 const { lanePlan } = require('./laneplan');
 const { laneVariantOptions, compareLaneVariants } = require('./lane-variants');
 const { botLanePlan, rememberAllyRoles } = require('./bot-plan');
@@ -375,9 +375,12 @@ async function tick() {
       if (!loading || flow) {
         const players = await readLoadingPlayers(lcu, flow, loading, lastSelectState).catch(() => null);
         if (!players) return send({ status: 'idle', phase });
+        applyScoreboardIds(players, loading?.scoreboardIds);
         if (!loading) {
           loading = { ...players, summaries: {} };
           loadingDirty = true;
+          const others = [...players.allies, ...players.enemies].filter(p => !p.isMe);
+          if (others.length && others.every(p => p.anonymous)) log(`gracze: brak widocznych nazw w sesji gry ${JSON.stringify(visibilityStats(flow?.gameData))}`);
           autoExportItemSetForLoading();
         } else if (JSON.stringify([players.allies,players.enemies]) !== JSON.stringify([loading.allies,loading.enemies])) {
           Object.assign(loading, players);
@@ -498,7 +501,14 @@ async function syncLiveInventory() {
     const oldInventory = currentMode === 'mayhem' ? mayhemSession.value.inventory : target.liveInventory;
     const status = result.status === 'live' && result.inventory ? 'live' : oldInventory ? 'stale' : 'waiting';
     if (target.liveStatus !== status) { target.liveStatus=status; loadingDirty=true; }
-    const snapshot = status === 'live' ? result : null;
+    // Riot ID z tablicy wyników trafia tylko do kart graczy w tym meczu, nie do zapisów meczu.
+    const { identities, ...liveResult } = result || {};
+    if (identities?.length) {
+      const before = JSON.stringify(target.scoreboardIds || {});
+      target.scoreboardIds = { ...(target.scoreboardIds || {}), ...Object.fromEntries(identities.map(i => [`${i.side}:${i.championId}`, { gameName:i.gameName, tagLine:i.tagLine }])) };
+      if (JSON.stringify(target.scoreboardIds) !== before) { applyScoreboardIds(target, target.scoreboardIds); loadingDirty = true; }
+    }
+    const snapshot = status === 'live' ? liveResult : null;
     if(!snapshot)matchReview?.gap();
     if (JSON.stringify(target.liveSnapshot) !== JSON.stringify(snapshot)) loadingDirty=true;
     target.liveSnapshot=snapshot;
@@ -513,6 +523,13 @@ async function syncLiveInventory() {
   });
 }
 
+function applyScoreboardIds(players, ids) {
+  if (!ids || !players) return;
+  for (const [side, list] of [['ally', players.allies], ['enemy', players.enemies]]) for (const p of list || []) {
+    const id = ids[`${side}:${p.championId}`];
+    if (id && p.anonymous && !p.hidden && !p.isMe) Object.assign(p, { gameName: id.gameName, tagLine: id.tagLine, anonymous: false, fromScoreboard: true });
+  }
+}
 function fetchPlayerStats(target) {
   if (!settings.stats || currentMode === 'practice') return;
   return refreshPlayerStats(target, p => provider.summoner({gameName:p.gameName, tagLine:p.tagLine, region:target.region}),
