@@ -376,3 +376,30 @@ test('klik, który przywraca fokus gry prosto na kartę, zapisuje wybór z odśw
   assert.equal(observe(2950,null,cleanGrid()),null);
   assert.equal(observe(3500,null,cleanGrid()),ids[0]);
 });
+
+test('kursor nad kartami: brak ramek przy trzech tytułach na miejscu nie gubi oferty ani wyboru',()=>{
+  const {t,cards,observe,input}=trackerFixture();
+  const titles=cards.map(c=>({id:c.id,x:c.rect.x+c.rect.w/2-.03,y:c.rect.y+.2,w:.06,h:.03}));
+  // Kilka sekund czytania kart z kursorem nad nimi: ramki nieczytelne, tytuły tak.
+  for(let at=2400;at<=5200;at+=700)assert.equal(observe(at,null,cleanGrid(),titles),null);
+  assert.ok(t.offer,'oferta nadal aktywna');
+  input('down',5300);input('up',5360);
+  assert.equal(observe(5600,null,cleanGrid()),null);
+  assert.equal(observe(6300,null,cleanGrid()),ids[0]);
+});
+test('kursor nad kartami: tytuł innej karty w kolumnie albo brak tytułów nadal oznacza zmianę',()=>{
+  const {t,cards,observe}=trackerFixture();
+  const titles=cards.map(c=>({id:c.id,x:c.rect.x+c.rect.w/2-.03,y:c.rect.y+.2,w:.06,h:.03}));
+  const swapped=[{...titles[0],id:titles[1].id},titles[1],titles[2]];
+  observe(2400,null,cleanGrid(),swapped);observe(4500,null,cleanGrid(),swapped);
+  assert.equal(t.offer,null);
+});
+test('wyświetlana oferta zostaje, dopóki widać trzy tytuły na miejscu',()=>{
+  const display=new OfferDisplay(),{cards}=trackerFixture();
+  const titles=cards.map(c=>({id:c.id,x:c.rect.x+c.rect.w/2-.03,y:c.rect.y+.2,w:.06,h:.03}));
+  display.observe(cards,1000,16/9,cleanGrid());display.observe(cards,1700,16/9,cleanGrid());
+  for(let at=2400;at<=12000;at+=700)display.observe(null,at,16/9,cleanGrid(),titles);
+  assert.ok(display.current&&!display.current.held);assert.equal(display.current.at,11500);
+  display.observe(null,12200,16/9,cleanGrid());display.observe(null,12900,16/9,cleanGrid());
+  assert.equal(display.current,null);
+});
