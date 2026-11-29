@@ -26,13 +26,19 @@ public static class AugmentClicks {
       bool active=GetForegroundWindow()==window && !IsIconic(window);
       long at=Now();
       if(active!=focused || at-heartbeat>250) {
-        Console.WriteLine("{\"type\":\"focus\",\"focused\":"+(active?"true":"false")+",\"at\":"+at+"}");
+        // Screen rectangle of the game window, used only to place tier badges over the cards.
+        Rect w; string bounds="";
+        if(DwmGetWindowAttribute(window,9,out w,16)==0 || GetWindowRect(window,out w))
+          bounds=",\"rect\":{\"x\":"+w.Left+",\"y\":"+w.Top+",\"width\":"+(w.Right-w.Left)+",\"height\":"+(w.Bottom-w.Top)+"}";
+        Console.WriteLine("{\"type\":\"focus\",\"focused\":"+(active?"true":"false")+",\"at\":"+at+bounds+"}");
         heartbeat=at;
       }
       bool pressed=active && (GetAsyncKeyState(GetSystemMetrics(23)!=0?2:1)&0x8000)!=0;
       bool esc=active && (GetAsyncKeyState(27)&0x8000)!=0;
       if(esc && !escape)Console.WriteLine("{\"type\":\"cancel\",\"at\":"+at+"}");
-      if(active && focused && pressed!=down) {
+      // The click that brings the game back to the foreground (e.g. straight onto a card after
+      // reading the assistant) is a real choice in the game, so it is reported right after the focus event.
+      if(active && pressed!=down) {
         Point p; Rect r;
         if(GetCursorPos(out p) && (DwmGetWindowAttribute(window,9,out r,16)==0 || GetWindowRect(window,out r))) {
           int width=r.Right-r.Left,height=r.Bottom-r.Top;

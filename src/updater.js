@@ -64,8 +64,18 @@ function initUpdates(notify, log = () => {}) {
   autoUpdater.on('update-available', (info) => { nextVersion = info.version; downloading(nextVersion, 0); });
   autoUpdater.on('download-progress', (p) => downloading(nextVersion, Math.floor(p.percent || 0)));
   autoUpdater.on('update-downloaded', (info) => notify({ state: 'ready', version: info.version, portable: false }));
-  autoUpdater.on('error', (err) => log(`aktualizacje: ${err.message}`));
-  const check = () => autoUpdater.checkForUpdates().catch((err) => log(`aktualizacje: ${err.message}`));
+  // electron-updater zgłasza ten sam błąd zdarzeniem i odrzuconą obietnicą, z całą odpowiedzią serwera w treści.
+  // Do logu trafia jedna linia, bez powtórzeń.
+  let lastError = '';
+  const logError = (err) => {
+    const line = String(err?.message || err).split('\n')[0].slice(0, 300);
+    if (line === lastError) return;
+    lastError = line;
+    log(`aktualizacje: ${line}`);
+  };
+  autoUpdater.on('error', logError);
+  autoUpdater.on('update-not-available', () => { lastError = ''; });
+  const check = () => autoUpdater.checkForUpdates().catch(logError);
   setTimeout(check, 5000);
   setInterval(check, CHECK_EVERY);
   actions.install = () => autoUpdater.quitAndInstall();

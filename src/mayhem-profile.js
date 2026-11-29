@@ -14,4 +14,19 @@ function buildProfile(champion, { conversion, attackAP = false, owned = [] } = {
   return { tank,support,ap,durable,adc,attacks,usesMana:usesMana(champion.alias) };
 }
 
-module.exports = { buildProfile };
+// Przedmiot o przeciwnym typie obrażeń niż profil postaci: AD-only dla maga, AP-only dla strzelca/wojownika.
+// Tanki i supporty korzystają głównie z wytrzymałości, więc ich nie oceniamy. Postać AP grająca
+// na atakach (Kayle, on-hit Katarina) może używać hybrydowych przedmiotów z prędkością ataku.
+const DEFENSIVE = ['Armor','SpellBlock','MagicResist','Health'];
+function offDamageItem(id, game, profile) {
+  if (!profile || profile.tank || profile.support) return false;
+  const c = game?.items?.get(Number(id))?.categories || [];
+  if (!c.length) return false;
+  if (profile.ap) {
+    if (!c.includes('Damage') || c.includes('SpellDamage')) return false;
+    return !(profile.attacks && c.some(t => ['AttackSpeed','OnHit'].includes(t)));
+  }
+  return c.includes('SpellDamage') && !c.includes('Damage') && !c.some(t => [...DEFENSIVE,'AttackSpeed','OnHit'].includes(t));
+}
+
+module.exports = { buildProfile, offDamageItem };

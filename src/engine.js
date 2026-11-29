@@ -900,7 +900,7 @@ function buildFor(alias, state, game, data) {
   }).filter(Boolean);
   // Na ARAM-ie nie ma wardów ani Oracle Lens, więc niewidzialność nie ma odpowiedzi w sklepie.
   const counterAvailable = id => exists(id) && (!augmentation?.excluded.has(id) || owned.includes(id));
-  const live = liveSituations(state.liveEnemies,itemPoolKey(champ),game,counterAvailable);
+  const live = liveSituations(state.liveEnemies,itemPoolKey(champ),game,counterAvailable,owned);
   const situations = mergeSituations(detectSituations(enemyList, itemPoolKey(champ), counterAvailable),live).filter((s) => !(isAram(state.mode) && s.vision));
   // Mortal Reminder odpowiada równocześnie na leczenie i pancerz. Nie dodajemy
   // obok niego drugiego, niekompatybilnego ulepszenia Last Whisper.
@@ -911,7 +911,7 @@ function buildFor(alias, state, game, data) {
   const urgent = situations.filter((s) => s.level === 2 && s.myItem);
   // Zachowujemy pierwszy zakup definiujący championa. Mocne zagrożenia mogą
   // przesunąć drugi i trzeci przedmiot rdzenia, również przy danych OP.GG.
-  let fixed = core.filter(id => compatible(id, pinIds)).slice(0, Math.min(fullBuild - pins.length, augmentation?.active || (purchased.length && live.length) ? 0 : urgent.length ? 1 : FIXED_CORE));
+  let fixed = core.filter(id => compatible(id, pinIds)).slice(0, Math.min(fullBuild - pins.length, augmentation?.active || (purchased.length && live.some(s => s.level === 2)) ? 0 : urgent.length ? 1 : FIXED_CORE));
   if (defense) {
     // One defining first purchase is enough before answering a lopsided team.
     // Already-owned and manually pinned main items stay in their actual slots.
@@ -934,7 +934,8 @@ function buildFor(alias, state, game, data) {
     const tag = `s:${s.key}`;
     const strong = s.level === 2 && forced < 2;
     if (strong) forced += 1;
-    threats[tag] = strong ? (s.live ? 15 : 7) + Math.min(s.weight, 4) * 0.4 : 1.2;
+    // Słabszy sygnał z zakupów wroga rośnie płynnie z liczbą przedmiotów, bez wymuszania rusha.
+    threats[tag] = strong ? (s.live ? 15 : 7) + Math.min(s.weight, 4) * 0.4 : s.live ? 2.5 + Math.min(s.total || 0, 4) : 1.2;
     situationByTag.set(tag, s);
     const prev = situational.get(s.myItem);
     situational.set(s.myItem, { id: s.myItem, tags: { ...(prev ? prev.tags : pooledTags(s.myItem)), [tag]: 1 } });
