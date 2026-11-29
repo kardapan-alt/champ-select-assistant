@@ -2,6 +2,12 @@
 
 Asystent wyboru postaci i buildu do League of Legends, z obsługą ARAM Mayhem i Practice Tool w trakcie gry.
 
+## Wersja 0.6.48
+
+- **Zestaw przedmiotów mieści się w sklepie.** Rząd w zestawie ma najwyżej 5 przedmiotów. Przy 6 kolumna sklepu w wyższych rozdzielczościach (np. 2560×1440) przesuwała cały zestaw w lewo i ucinała tytuły bloków oraz pierwszy przedmiot w rzędzie. Dłuższy build przechodzi do bloku „Build cd.” tuż pod spodem.
+
+Wersja z instalatora pobiera wydanie w tle. Po meczu wybierz „Uruchom ponownie”, gdy aktualizacja będzie gotowa.
+
 ## Wersja 0.6.47
 
 - **Ocena augmentu na kartach w grze.** W Mayhem nad każdą z trzech kart pojawia się odznaka z oceną S–F, „polecany” przy najlepszej karcie albo „zastrzeżenia”, gdy karta ma haczyk. Ocena to dopasowanie do Twojej postaci i obecnego buildu, nie globalna tierlista. Odznaki znikają, gdy klikniesz kartę, przerzucisz ją lub przełączysz się z gry. Nakładka nie przyjmuje kliknięć ani fokusu i działa w trybie okna bez ramek. Wyłączysz ją w menu ikony asystenta: „Tier augmentów na kartach w grze”.

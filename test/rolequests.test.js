@@ -27,12 +27,12 @@ test('bot: sześć zgodnych przedmiotów, osobne buty, szósty zakup w sklepie d
   b.items.forEach((item, i) => assert.ok(itemsCompatible(item.id, b.items.slice(0, i).map(x => x.id))));
   assert.ok(!b.items.some(x => x.id === b.boots.id));
   const set = engine.itemSetFor(b, 'Jinx', s, game, data);
-  const before = set.blocks.find(x => x.type === 'Build (kolejno)').items.map(x => Number(x.id));
+  const before = set.blocks.filter(x => ['Build (kolejno)', 'Build cd.'].includes(x.type)).flatMap(x => x.items).map(x => Number(x.id));
   const after = set.blocks.find(x => x.type === '6. item po queście bota').items.map(x => Number(x.id));
   assert.deepEqual(before, [b.items[0].id, b.boots.id, ...b.items.slice(1, 5).map(x => x.id)]);
   assert.deepEqual(after, [b.items[5].id]);
   assert.equal(new Set([...before, ...after]).size, 7);
-  assert.ok(set.blocks.every(x => x.items.length <= 6));
+  assert.ok(set.blocks.every(x => x.items.length <= 5));
 });
 
 test('quest pochodzi z roli: mag na bocie ma 6 itemów, strzelec na midzie 5', () => {

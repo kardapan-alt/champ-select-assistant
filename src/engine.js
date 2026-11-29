@@ -1154,7 +1154,7 @@ function buildFor(alias, state, game, data) {
 }
 
 const SET_TITLE = 24;
-const SET_ROW = 6;
+const SET_ROW = 5; // 6 przedmiotów nie mieści się w kolumnie sklepu np. w 2560×1440 (zestaw ucinał lewą krawędź)
 const shortTitle = (t) => { const x = String(t).replace(/\s+/g, ' ').trim(); return x.length <= SET_TITLE ? x : `${x.slice(0, SET_TITLE - 1).trimEnd()}…`; };
 
 // Zestaw przedmiotów do sklepu w grze (format /lol-item-sets). Nazwy bloków tłumaczą, skąd wziął się item.

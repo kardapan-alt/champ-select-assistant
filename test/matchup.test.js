@@ -79,11 +79,12 @@ test('zestaw przedmiotów: start, build z powodami i poprawny format', async () 
   assert.deepEqual(set.associatedChampions, [idOf('Ahri')]);
   assert.equal(set.blocks[0].items[0].id, '1056', "Doran's Ring na start dla maga");
   for (const b of set.blocks) for (const it of b.items) assert.equal(typeof it.id, 'string');
-  const full = set.blocks.find((b) => b.type.startsWith('Build'));
-  assert.equal(full.items.length, 6);
+  // Build ma 6 pozycji (przedmioty + buty) w dwóch rzędach: 5 + „Build cd.”.
+  const full = set.blocks.filter((b) => b.type.startsWith('Build')).flatMap((b) => b.items);
+  assert.equal(full.length, 6);
   assert.ok(set.blocks.length > 3, 'bloki z powodami');
   // Wąska kolumna sklepu: krótkie nazwy i krótkie rzędy, inaczej klient ucina lewą krawędź zestawu.
-  for (const b of set.blocks) { assert.ok(b.type.length <= 24, b.type); assert.ok(b.items.length <= 6, b.type); }
+  for (const b of set.blocks) { assert.ok(b.type.length <= 24, b.type); assert.ok(b.items.length <= 5, b.type); }
   console.log('zestaw:', set.blocks.map((b) => `${b.type}: ${b.items.map((i) => i.id).join(',')}`));
 });
 
