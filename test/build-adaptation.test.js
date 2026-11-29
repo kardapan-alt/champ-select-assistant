@@ -75,3 +75,11 @@ test('w buildzie jest najwyżej jeden przedmiot z antyleczeniem (np. Chempunk al
   }
   assert.ok(isAntiheal(773075)&&isAntiheal(6609)&&!isAntiheal(3031),'warianty map też się liczą');
 });
+
+test('Heartsteel jest pierwszym zakupem, nawet gdy skład wroga przyspiesza obronę',()=>{
+  for(const mode of ['mayhem','aram','classic']){
+    const b=build('Trundle',{mode,enemies:['Xerath','Kayle','Lux','Karthus','Yuumi']});
+    const i=b.items.findIndex(x=>x.id%10000===3084);
+    if(i>=0)assert.equal(i,0,`${mode}: ${b.items.map(x=>x.name).join(', ')}`);
+  }
+});

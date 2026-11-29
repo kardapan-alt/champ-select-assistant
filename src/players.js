@@ -15,14 +15,18 @@ function knownRole(position) {
 
 // Use only identities explicitly visible in this match. A public account
 // profile by itself does not override a hidden/unspecified match identity.
-function visibleIdentity(p, me, isMe) {
+const VISIBLE = ['VISIBLE', 'UNHIDDEN'];
+function nameHidden(p) {
   const visibility = String(p.nameVisibilityType || '').toUpperCase();
   const profilePrivacy = String(p.privacy || p.summonerInfo?.privacy || '').toUpperCase();
-  const hidden = (visibility && visibility !== 'VISIBLE') || p.isAnonymous === true || p.isNameHidden === true
+  return !!(visibility && !VISIBLE.includes(visibility)) || p.isAnonymous === true || p.isNameHidden === true
     || p.isRiotIdHidden === true || p.isIncognito === true || p.isNameVisible === false || p.isRiotIdVisible === false
-    || (profilePrivacy && profilePrivacy !== 'PUBLIC');
-  const explicitlyVisible = visibility === 'VISIBLE' || p.isNameVisible === true || p.isRiotIdVisible === true;
-  if (!isMe && (hidden || !explicitlyVisible)) return null;
+    || !!(profilePrivacy && profilePrivacy !== 'PUBLIC');
+}
+function visibleIdentity(p, me, isMe) {
+  const visibility = String(p.nameVisibilityType || '').toUpperCase();
+  const explicitlyVisible = VISIBLE.includes(visibility) || p.isNameVisible === true || p.isRiotIdVisible === true;
+  if (!isMe && (nameHidden(p) || !explicitlyVisible)) return null;
   const source = isMe ? me : p;
   const gameName = String(source.gameName || source.riotIdGameName || source.summonerInfo?.gameName || '').trim();
   const tagLine = String(source.tagLine || source.riotIdTagLine || source.summonerInfo?.tagLine || '').trim();
@@ -39,6 +43,17 @@ function restoreDraftRoles(team, draftTeam) {
     const role = knownRole(matches[0].position);
     if (!taken.has(role) && confirmed.filter(p => knownRole(p.position) === role).length === 1) player.position = role;
   }
+}
+
+// Diagnostyka bez nazw: jakie znaczniki widoczności podaje klient (do logu, gdy nazwy są niewidoczne).
+function visibilityStats(gameData) {
+  const counts = {};
+  for (const p of [...(gameData?.teamOne || []), ...(gameData?.teamTwo || [])]) {
+    const key = [`type=${p.nameVisibilityType ?? 'brak'}`, ...['isAnonymous','isNameHidden','isRiotIdHidden','isIncognito','isNameVisible','isRiotIdVisible']
+      .filter(k => k in p).map(k => `${k}=${p[k]}`), `riotId=${!!(p.gameName || p.riotIdGameName)}`].join(',');
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  return counts;
 }
 
 async function readLoadingPlayers(lcu, session, previous, draft) {
@@ -64,6 +79,8 @@ async function readLoadingPlayers(lcu, session, previous, draft) {
       gameName: identity?.gameName || '',
       tagLine: identity?.tagLine || '',
       anonymous: !identity,
+      // Gracz, który sam ukrył nazwę: nigdy nie uzupełniamy jej z tablicy wyników.
+      hidden: !isMe && nameHidden(p),
       championId: p.championId || 0,
       skinId: skinOf(p),
       position: knownRole(p.selectedPosition) || knownRole(p.position) || '',
@@ -244,4 +261,4 @@ async function refreshPlayerStats(target, lookup, active, changed, now = Date.no
   await Promise.all(work);
 }
 
-module.exports = { LOADING_PHASES, readLoadingPlayers, playerCard, playerKey, refreshPlayerStats, gier, normPosition, knownRole };
+module.exports = { LOADING_PHASES, readLoadingPlayers, visibilityStats, nameHidden, playerCard, playerKey, refreshPlayerStats, gier, normPosition, knownRole };
