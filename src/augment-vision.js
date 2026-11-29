@@ -7,7 +7,7 @@
   // o innym augmencie wewnątrz opisu nie jest wyborem tego augmentu.
   function recognizeText(readings,catalog,pool){
     const names=new Map();
-    for(const a of catalog.filter(a=>a.pools.includes(pool)))for(const name of [a.name,a.english]){
+    for(const a of catalog.filter(a=>a.pools.includes(pool)))for(const name of [a.name,a.english,a.local].filter(Boolean)){
       const key=normalize(name),ids=names.get(key)||new Set();ids.add(a.id);names.set(key,ids);
     }
     const found=new Set();

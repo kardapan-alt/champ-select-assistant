@@ -2,14 +2,50 @@ const {normalize,offerCrop,offerTitleBand}=require('./augment-vision');
 const inside=(p,r)=>p.x>r.x+.012 && p.x<r.x+r.w-.012 && p.y>r.y+.012 && p.y<r.y+r.h-.012;
 const signature=cards=>cards.map(c=>c.id).join(':');
 
+// Odległość edycyjna z limitem: zwraca max+1, gdy napisy różnią się bardziej.
+function editDistance(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  let prev=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){
+    const row=[i];let best=i;
+    for(let j=1;j<=b.length;j++){
+      row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      if(row[j]<best)best=row[j];
+    }
+    if(best>max)return max+1;
+    prev=row;
+  }
+  return prev[b.length];
+}
+// OCR potrafi pomylić jedną literę w długim tytule („Tkwlsz Tu ze Mną”). Dopuszczamy drobną
+// pomyłkę tylko w długich nazwach i tylko, gdy żadna inna nazwa nie jest choć trochę podobna.
+function fuzzyIds(key,names){
+  if(key.length<10||key.length>45)return null;
+  const max=key.length>=18?2:1;
+  let best=null,bestDistance=Infinity,runnerUp=Infinity;
+  for(const [name,ids] of names){
+    if(Math.abs(name.length-key.length)>max+2)continue;
+    const d=editDistance(key,name,max+2);
+    if(d>max+2)continue;
+    if(d<bestDistance){runnerUp=bestDistance;bestDistance=d;best=ids;}
+    else if(d<runnerUp)runnerUp=d;
+  }
+  return best&&bestDistance<=max&&runnerUp>=bestDistance+2?best:null;
+}
 function titleCandidates(result,catalog,pool){
   const names=new Map();
-  for(const a of catalog.filter(a=>a.pools.includes(pool)))for(const name of [a.name,a.english]){
+  for(const a of catalog.filter(a=>a.pools.includes(pool)))for(const name of [a.name,a.english,a.local].filter(Boolean)){
     const key=normalize(name),ids=names.get(key)||new Set();ids.add(a.id);names.set(key,ids);
   }
-  const found=[];
+  const found=[],fuzzy=new Map();
   function match(words){
-    const ids=names.get(normalize(words.map(w=>w.text).join(' ')));
+    const key=normalize(words.map(w=>w.text).join(' '));
+    let ids=names.get(key),approximate=false;
+    if(!ids&&words.length<=6){
+      approximate=true;
+      if(!fuzzy.has(key))fuzzy.set(key,fuzzyIds(key,names));
+      ids=fuzzy.get(key);
+    }
     if(ids?.size!==1)return;
     const x=Math.min(...words.map(w=>w.x)),y=Math.min(...words.map(w=>w.y));
     const right=Math.max(...words.map(w=>w.x+w.w)),bottom=Math.max(...words.map(w=>w.y+w.h));
@@ -19,6 +55,7 @@ function titleCandidates(result,catalog,pool){
     const width=(right-x)/result.width;
     const r={id:[...ids][0],x:crop.x+x/result.width*crop.w,y:crop.y+y/result.height*crop.h,w:width*crop.w,h:(bottom-y)/result.height*crop.h};
     if(r.y<.12||r.y+r.h>.8||width<.01||width>.30||r.h<.009||r.h>.10)return;
+    if(approximate)r.approximate=true;
     if(!found.some(p=>p.id===r.id&&Math.abs(p.x-r.x)<.015&&Math.abs(p.y-r.y)<.015))found.push(r);
   }
   for(const layout of result.offerLayouts||result.layouts||[]){
@@ -40,7 +77,8 @@ function titleCandidates(result,catalog,pool){
       }
     }
   }
-  return found.slice(0,60);
+  // Przybliżony odczyt nie może zdublować karty odczytanej dokładnie w innym miejscu ekranu.
+  return found.filter(r=>!r.approximate||!found.some(p=>!p.approximate&&p.id===r.id&&Math.abs(p.x-r.x)>.03)).slice(0,60);
 }
 
 function readGrid(value){
@@ -420,4 +458,4 @@ class OfferTracker {
     this.at=at;return null;
   }
 }
-module.exports={titlesInPlace,titleCandidates,readGrid,readOfferOcr,detectOffer,cardBounds,oldCardsVisible,observePartial,filledCards,OfferTracker,OfferDisplay,OFFER_HOLD_MS};
+module.exports={editDistance,fuzzyIds,titlesInPlace,titleCandidates,readGrid,readOfferOcr,detectOffer,cardBounds,oldCardsVisible,observePartial,filledCards,OfferTracker,OfferDisplay,OFFER_HOLD_MS};

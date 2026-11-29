@@ -1,5 +1,5 @@
 const { createHash } = require('node:crypto');
-const augments = new Map(require('../data/mayhem-augments.json').augments.map(a => [a.id, a]));
+const { byId: augments } = require('./augment-catalog');
 const itemNamesPl = require('../data/item-names-pl.json').items;
 const catalog = require('../data/catalog.json');
 const items = new Map(catalog.items.map(i => [i.id, i]));

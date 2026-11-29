@@ -1,5 +1,4 @@
-const catalog = require('../data/mayhem-augments.json').augments;
-const byId = new Map(catalog.map(card => [card.id, card.api.replace(/^ARAM_/, '')]));
+const { get } = require('./augment-catalog');
 
 // Reward identities from the KIWI card descriptions and the map-12 item
 // catalogue. Heartsteel stacks and takedown counts are absent from Live Client.
@@ -11,7 +10,7 @@ const quests = {
   Quest_SteelYourHeart: {condition:'Ładunki Heartsteel · brak odczytu licznika'},
   Quest_UrfsChampion: {condition:'Udziały w zabójstwach od wyboru karty · brak odczytu licznika'},
 };
-const questFor = id => quests[byId.get(id)];
+const questFor = id => quests[get(id)?.api.replace(/^ARAM_/, '')];
 
 function observedRewards(session, inventory) {
   const observed = new Set(session.questReceipts || []);

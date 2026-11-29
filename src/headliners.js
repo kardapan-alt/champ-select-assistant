@@ -21,7 +21,7 @@ function validateHeadliner(value){
 }
 function headlinerView(value,selection={}){
   const h=catalog.find(h=>h.id===value?.id);if(!h)return null;
-  const rules=require('./mayhem-rules'),augments=require('../data/mayhem-augments.json').augments;
+  const rules=require('./mayhem-rules'),augments=require('./augment-catalog').augments;
   const noR=(selection.augments||[]).some(id=>rules[augments.find(a=>a.id===id)?.api.replace(/^ARAM_/,'')]?.noUltimate);
   return {...h,ability:value.ability||'',source,warning:h.id==='pentakill'&&value.ability==='R'&&noR?'Back To Basics wyłącza R — wzmocnienie tej umiejętności nie będzie użyteczne.':null};
 }

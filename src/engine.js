@@ -3,7 +3,7 @@
 
 const { detectSituations, situationView, reasonFor } = require('./situational');
 const { liveSituations, mergeSituations, offensiveBuild } = require('./live-build');
-const { itemAvailable, itemFitsResource, itemsCompatible, redundantSpellblade, purchaseItem } = require('./itemrules');
+const { itemAvailable, itemFitsResource, itemsCompatible, redundantSpellblade, redundantAntiheal, purchaseItem } = require('./itemrules');
 const { canonicalAlias, usesMana, resourceFor } = require('./champion-identity');
 const runeContext = require('../data/rune-context.json').champions;
 const { buildIdentity, isSupportCore } = require('./base-build');
@@ -834,7 +834,7 @@ function buildFor(alias, state, game, data) {
   const augmentation = state.mode === 'mayhem' ? mayhem.adaptation(state.mayhem, champ, {
     enemy,game,core:defaultTemplate(champ,data).items,
   }) : null;
-  const compatible = (id,ids) => itemsCompatible(id,ids,augmentation?.repeat) && !redundantSpellblade(id,ids);
+  const compatible = (id,ids) => itemsCompatible(id,ids,augmentation?.repeat) && !redundantSpellblade(id,ids) && !redundantAntiheal(id,ids);
   if (augmentation?.conversion) {
     const kind = augmentation.conversion === 'ap' ? 'mage' : 'fighter';
     champ = { ...champ, ...data.classTemplates[kind], class:kind, buildClass:kind, buildStyle:augmentation.conversion, dmg:augmentation.conversion, statsBuild:false, lateItems:[] };

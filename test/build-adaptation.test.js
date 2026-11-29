@@ -66,3 +66,12 @@ test('jedna karta z krytem DoT nie dokłada IE magowi; Twinfire (kryt jako sedno
   assert.ok(!build('Swain',{mode:'mayhem',augments:[card('Vulnerability')]}).items.some(i=>i.id===3031));
   assert.ok(build('Ahri',{mode:'mayhem',augments:[card('Twinfire')]}).items.some(i=>i.id===3031));
 });
+
+test('w buildzie jest najwyżej jeden przedmiot z antyleczeniem (np. Chempunk albo Thornmail, nie oba)',()=>{
+  const {isAntiheal}=require('../src/itemrules');
+  for(const me of ['Trundle','Darius','Ornn','Jinx','Ahri'])for(const mode of ['classic','mayhem','aram']){
+    const b=build(me,{mode,enemies:['Soraka','Yuumi','Aatrox','Vladimir','Swain']});
+    assert.ok(b.items.filter(i=>isAntiheal(i.id)).length<=1,`${me}/${mode}: ${b.items.map(i=>i.name).join(', ')}`);
+  }
+  assert.ok(isAntiheal(773075)&&isAntiheal(6609)&&!isAntiheal(3031),'warianty map też się liczą');
+});

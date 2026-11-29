@@ -29,10 +29,14 @@ test('wykrywa trzy tytuły i granice kart bez kalibracji, także wspólny wiersz
   // Same nazwy bez ramek nie wystarczą (czat, sklep, cudzy tooltip).
   assert.equal(detectOffer(result,cleanGrid(),catalog,'KIWI').cards,null);
 });
-test('nieznany lub błędny tytuł nie jest zgadywany',()=>{
-  for(const bad of ['Apex Invent0r','New Unseen Augment']){
-    const {result,grid}=fixture([bad,names[1],names[2]]);assert.equal(detectOffer(result,grid,catalog,'KIWI').cards,null);
-  }
+test('nieznany tytuł nie jest zgadywany, a jedna pomylona litera w długim tytule jest odczytana',()=>{
+  const unknown=fixture(['New Unseen Augment',names[1],names[2]]);
+  assert.equal(detectOffer(unknown.result,unknown.grid,catalog,'KIWI').cards,null);
+  const typo=fixture(['Apex Invent0r',names[1],names[2]]);
+  assert.deepEqual(detectOffer(typo.result,typo.grid,catalog,'KIWI').cards?.map(c=>c.id),ids);
+  // Pomyłka dublująca kartę odczytaną dokładnie obok nie jest wyborem.
+  const dupe=fixture([names[0],'Apex Invent0r',names[2]]);
+  assert.equal(detectOffer(dupe.result,dupe.grid,catalog,'KIWI').cards,null);
 });
 test('pas tytułów Shena uzupełnia odczyt całego obrazu, zachowuje współrzędne i omija zwykłą mapę',async()=>{
   const {offerTitleBand}=require('../src/augment-vision');
