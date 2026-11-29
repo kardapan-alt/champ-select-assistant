@@ -1,11 +1,5 @@
-## Wersja 0.6.47
+## Wersja 0.6.48
 
-- **Ocena augmentu na kartach w grze.** W Mayhem nad każdą z trzech kart pojawia się odznaka z oceną S–F, „polecany” przy najlepszej karcie albo „zastrzeżenia”, gdy karta ma haczyk. Ocena to dopasowanie do Twojej postaci i obecnego buildu, nie globalna tierlista. Odznaki znikają, gdy klikniesz kartę, przerzucisz ją lub przełączysz się z gry. Nakładka nie przyjmuje kliknięć ani fokusu i działa w trybie okna bez ramek. Wyłączysz ją w menu ikony asystenta: „Tier augmentów na kartach w grze”.
-- **Antyleczenie bez przesady.** Sam Swain, Warwick czy Aatrox to wskazówka: antyleczenie trafia później do buildu albo do sytuacyjnych. Przyspieszony zakup pojawia się przy Sorace, Yuumi, Vladimirze, Mundo albo przy dwóch mocno leczących się wrogach.
-- **Przebicie płynnie za zakupami wroga.** Dwa gotowe przedmioty z pancerzem lub odpornością na magię u przeciwników przesuwają przebicie wyżej bez rusha. Gdy ktoś wyraźnie stackuje obronę (dwa przedmioty u jednej postaci albo trzy w drużynie), przebicie staje się przyspieszonym zakupem. Jeśli masz już Black Cleaver, asystent proponuje Serylda’s Grudge, a po Void Staff — Cryptbloom.
-- **Bez przedmiotów AD u magów (i odwrotnie) z augmentów.** Ulepszenie lub zadanie dla przedmiotu innego typu obrażeń (np. Upgrade Collector u Ahri) nie przerabia buildu. Karta dostaje niską ocenę z wyjaśnieniem. Pojedyncza karta z krytem obrażeń w czasie nie dokłada IE magowi. IE zostaje przy Twinfire, Jeweled Gauntlet, dwóch kartach krytów albo gdy kryty są już w ekwipunku.
-- **Pewniejszy import zestawu przedmiotów.** Asystent nie zapisuje zestawu, jeśli klient nie odda listy istniejących zestawów, więc nie ryzykuje skasowania zestawów z innych aplikacji. Po zapisie sprawdza, czy zestaw jest w kliencie, i ponawia chwilowe błędy do trzech razy. W ARAM i Mayhem ponawia zestaw pod skład wroga aż do startu gry.
-- **Wybór augmentu kliknięciem prosto z asystenta.** Kliknięcie karty, które jednocześnie przywraca okno gry, jest teraz rejestrowane jako wybór.
-- **Log aktualizacji.** Błąd połączenia z GitHubem zapisuje się jedną linią, bez powtórzeń.
+- **Zestaw przedmiotów mieści się w sklepie.** Rząd w zestawie ma najwyżej 5 przedmiotów. Przy 6 kolumna sklepu w wyższych rozdzielczościach (np. 2560×1440) przesuwała cały zestaw w lewo i ucinała tytuły bloków oraz pierwszy przedmiot w rzędzie. Dłuższy build przechodzi do bloku „Build cd.” tuż pod spodem.
 
 Wersja z instalatora pobiera wydanie w tle. Po meczu wybierz „Uruchom ponownie”, gdy aktualizacja będzie gotowa.
