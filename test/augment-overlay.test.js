@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {layoutBadges,AugmentOverlay}=require('../src/augment-overlay');
+const {layoutBadges,AugmentOverlay,badgeHeight}=require('../src/augment-overlay');
 const {validRect}=require('../src/augment-clicks');
 
 const cards=[.25,.44,.63].map((x,i)=>({id:100+i,rect:{x,y:.2,w:.12,h:.55}}));
@@ -16,7 +16,7 @@ test('odznaki tieru leżą nad górną krawędzią każdej karty, w kolejności 
   for(const [i,b] of badges.entries()){
     const r=cards[i].rect,center=(r.x+r.w/2)*1920;
     assert.ok(Math.abs(b.x+b.width/2-center)<=1,'wyśrodkowana nad kartą');
-    assert.ok(b.y<r.y*1080,'nad krawędzią karty, poza pasem tytułów OCR');
+    assert.ok(b.y+badgeHeight({width:1920,height:1080})<r.y*1080,'cała odznaka nad ramką karty');
   }
 });
 test('odznaki skalują się z rozdzielczością okna',()=>{
@@ -63,4 +63,9 @@ test('nakładka nie przejmuje fokusu ani kliknięć i chowa się, gdy gra traci 
   overlay.setEnabled(false);assert.equal(win.visible,false);
   overlay.update(cards,comparison);assert.equal(win.visible,false,'wyłączona w menu');
   overlay.destroy();
+});
+
+test('odznaka nie dotyka ramki karty także w 2560×1440',()=>{
+  const size={width:2560,height:1440};
+  for(const b of layoutBadges(cards,comparison,size))assert.ok(b.y+badgeHeight(size)<=.2*1440-8);
 });

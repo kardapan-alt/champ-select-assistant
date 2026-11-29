@@ -184,10 +184,13 @@ class OfferDisplay {
       else this.current.held=true;
     }
   }
-  observe(cards,at,aspect,grid){
+  observe(cards,at,aspect,grid,candidates=[]){
     if(at<=this.after)return;
     this.hold(at);
     if(!cards){
+      if(this.current && titlesInPlace(this.current.cards,candidates) && !conflictingTitle(this.current.cards,candidates)){
+        this.absent=0;this.current.at=at;this.current.held=false;return;
+      }
       if(this.current && grid?.valid){
         this.absent=oldCardsVisible(grid,this.current.cards)?0:this.absent+1;
         if(this.absent>=2){this.clear(at);return;}
@@ -229,6 +232,13 @@ function cardRimVisible(grid,r){
 }
 function oldCardsVisible(grid,cards){
   return cards.some(c=>cardRimVisible(grid,c.rect));
+}
+// Najechanie myszą na kartę zmienia jej wygląd i ramki chwilowo nie dają się odczytać.
+// Trzy rozpoznane tytuły w tych samych kolumnach nadal potwierdzają tę samą ofertę.
+function titlesInPlace(cards,candidates=[]){
+  if(!cards?.length||cards.some(c=>!c.id))return false;
+  return cards.every(c=>candidates.some(t=>t.id===c.id&&Math.abs(t.x+t.w/2-(c.rect.x+c.rect.w/2))<c.rect.w*.6
+    &&t.y+t.h/2>c.rect.y-.05&&t.y+t.h/2<c.rect.y+c.rect.h+.05));
 }
 function conflictingTitle(cards,candidates){
   return candidates.some(t=>cards.some(c=>c.id && c.id!==t.id &&
@@ -398,6 +408,10 @@ class OfferTracker {
         }
       }
     }
+    if(this.offer&&!this.pending&&titlesInPlace(this.offer,candidates)&&!conflictingTitle(this.offer,candidates)){
+      // Świeży odczyt tych samych trzech tytułów: oferta nadal jest na ekranie (np. kursor nad kartą).
+      this.readableAt=at;if(this.traceLayout)this.traceLayout.absent=0;this.at=at;return null;
+    }
     this.traceAbsence(grid,at);
     if(!this.canHold(at,grid,candidates)){
       if(this.offer&&!this.down&&!this.pending)this.trace('dropout',at);
@@ -406,4 +420,4 @@ class OfferTracker {
     this.at=at;return null;
   }
 }
-module.exports={titleCandidates,readGrid,readOfferOcr,detectOffer,cardBounds,oldCardsVisible,observePartial,filledCards,OfferTracker,OfferDisplay,OFFER_HOLD_MS};
+module.exports={titlesInPlace,titleCandidates,readGrid,readOfferOcr,detectOffer,cardBounds,oldCardsVisible,observePartial,filledCards,OfferTracker,OfferDisplay,OFFER_HOLD_MS};

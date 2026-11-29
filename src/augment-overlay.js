@@ -3,6 +3,9 @@
 // albo oferta kart zniknęła. Nie wpływa na grę: tylko rysuje odznaki nad kartami.
 const path=require('path');
 
+const scaleFor=size=>Math.min(1.6,Math.max(.8,size.height/1080));
+// Wysokość jak w overlay.html: 2.1em przy font-size 15px·skala + 2×2px obramowania.
+const badgeHeight=size=>Math.ceil(2.1*Math.round(15*scaleFor(size))+4);
 const GRADE_COLORS={S:'#ff9f1c',A:'#3ddc84',B:'#4aa8ff',C:'#b0b7c3',D:'#9aa0a6',E:'#e57373',F:'#ff5252'};
 
 // Karty mają prostokąty znormalizowane do okna gry (0..1), tak jak w odczycie OCR.
@@ -19,8 +22,9 @@ function layoutBadges(cards,comparison,size){
       id:card.id,grade:grade||'—',color:grade?GRADE_COLORS[grade]:'#9aa0a6',recommended:!!rating.recommended,
       status:rating.status,note:shortNote(rating),
       x:Math.round((r.x+r.w/2)*size.width-width/2),
-      y:Math.max(0,Math.round(r.y*size.height-Math.max(22,size.height*.028))),
-      width,scale:Math.min(1.6,Math.max(.8,size.height/1080)),
+      // Cała odznaka (z obramowaniem) kończy się wyraźnie nad ramką karty, żeby nie zasłaniać jej krawędzi.
+      y:Math.max(0,Math.round(r.y*size.height-badgeHeight(size)-size.height*.008)),
+      width,scale:scaleFor(size),
     };
   }).filter(Boolean);
 }
@@ -86,4 +90,4 @@ class AugmentOverlay {
   destroy(){this.stopTimer();if(this.win&&!this.win.isDestroyed())this.win.destroy();this.win=null;}
 }
 
-module.exports={AugmentOverlay,layoutBadges,GRADE_COLORS};
+module.exports={AugmentOverlay,layoutBadges,badgeHeight,GRADE_COLORS};

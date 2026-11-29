@@ -1583,9 +1583,11 @@ async function readAutomaticAugment(input,state){
     const prior=display.current,uiKey=display.uiKey,aspect=input.width/input.height;
     const gesture=offerTracker.pending?.cards;
     const id=canTrack?offerTracker.observe({...detected,grid,at:input.at,aspect,active:true,readMs}):null;
-    display.observe(cards,input.at,aspect,grid);
-    if(detected.cards?.length===3&&detected.cards.every(c=>c.id))loading.overlayCardsAt=input.at;
-    else if(!cards)loading.overlayCardsAt=0;
+    display.observe(cards,input.at,aspect,grid,detected.candidates);
+    const shown=display.current;
+    if(detected.cards?.length===3&&detected.cards.every(c=>c.id)
+      ||shown&&!shown.held&&shown.at===input.at&&shown.cards.every(c=>c.id))loading.overlayCardsAt=input.at;
+    else if(!cards&&!shown)loading.overlayCardsAt=0;
     augmentOverlay?.tick();
     if(display.uiKey!==uiKey)loadingDirty=true;
     if(!focusedNow){
