@@ -2,7 +2,7 @@ const { itemAvailable, itemFitsResource, itemsCompatible } = require('./itemrule
 const { isBootItem } = require('./rolequests');
 const catalog = require('../data/mayhem-augments.json');
 const byId = new Map(catalog.augments.map(a => [a.id, a]));
-const { buildProfile } = require('./mayhem-profile');
+const { buildProfile, offDamageItem } = require('./mayhem-profile');
 const EFFECTS = {
   health: 'Skalowanie ze zdrowiem', onhit: 'Efekty on-hit / autoataki', attacks: 'Premie do zwykłych ataków', ap: 'Skalowanie z AP', ad: 'Skalowanie z AD',
   spellcrit: 'Krytyczne umiejętności', crit: 'Skalowanie z krytami', haste: 'Częste używanie umiejętności',
@@ -99,7 +99,14 @@ function adaptation(selection, champion, context = {}) {
   const noUltimate=activeRules.some(r=>r.noUltimate), noRegen=activeRules.some(r=>r.noRegen);
   const healthConversion=activeRules.some(r=>r.healthConversion), attackConversion=activeRules.map(r=>r.attackConversion).find(Boolean);
   const attackAP = activeRules.some(r=>r.attackAP), manaConversion = activeRules.some(r=>r.manaConversion);
-  const {ap,support,durable,tank,adc,attacks,usesMana} = buildProfile(champion,{conversion,attackAP,owned:s.owned});
+  const profile = buildProfile(champion,{conversion,attackAP,owned:s.owned});
+  const {ap,support,durable,tank,adc,attacks,usesMana} = profile;
+  const offDamage = id => !(s.owned || []).includes(id) && offDamageItem(id,context.game,profile);
+  // Kryty z augmentów czarów nie wciągają AD-owego IE do buildu maga bez wcześniejszej inwestycji w kryty.
+  const ownsCrit = (s.owned || []).some(id => [3031,6676,3036,3046,3033,3072].includes(id));
+  const critCards = activeRules.filter(r => r.effects?.some(e => ['spellcrit','crit','bigcrit'].includes(e))).length;
+  // AP: IE tylko, gdy szansa na kryt jest sednem karty (Twinfire, Jeweled Gauntlet), są dwie karty krytów albo kryty już są w ekwipunku.
+  const apCrit = r => !ap || ownsCrit || critCards >= 2 || (r?.effects || []).every(e => e === 'spellcrit');
   const critFit = !tank && !support && (!ap && attacks || activeRules.some(r=>r.effects.includes('spellcrit')));
   const enemy=context.enemy || {};
   const repeat = new Set(activeRules.flatMap(r=>r.repeat || []));
@@ -151,9 +158,9 @@ function adaptation(selection, champion, context = {}) {
       if (effect === 'ad' && (!ap && !tank && !support || overridden)) add(adc ? [3031,3072] : [6692,3071,6333],7,why + ': skalowanie AD');
       if (effect === 'spellcrit') {
         if(tank || support) natural();
-        else { add(ap ? [3089,4645] : [3031,6676],8,why + ': skalowanie czarów'); family='spellcrit-chance'; add(ap ? [3031] : [3031,6676],ap ? 7 : 9,why + ': szansa i siła krytów'); }
+        else { add(ap ? [3089,4645] : [3031,6676],8,why + ': skalowanie czarów'); family='spellcrit-chance'; if(overridden || apCrit(r)) add(ap ? [3031] : [3031,6676],ap ? 7 : 9,why + ': szansa i siła krytów'); }
       }
-      if (effect === 'crit' && attackConversion!=='onhit' && (critFit || overridden)) add(ap ? [3031] : [3031,3036,3046],7,why + ': kryty');
+      if (effect === 'crit' && attackConversion!=='onhit' && (critFit || overridden) && (overridden || !ap || ownsCrit || critCards >= 2)) add(ap ? [3031] : [3031,3036,3046],7,why + ': kryty');
       if (effect === 'haste') add(spellItems, 9, why + ': haste');
       if (effect === 'itemhaste') add(support ? [3107,3190,3222] : tank ? [2502,3190] : ap ? [3157,3102,3152] : durable ? [6610,2502] : adc ? [6673,3026] : [6692,3814,3026], 10, why + ': cooldowny przedmiotów');
       if (effect === 'mana') {
@@ -198,7 +205,13 @@ function adaptation(selection, champion, context = {}) {
     if ((r?.items||r?.spellbladeUpgrade) && !overridden && !(s.completed || []).includes(a.id)) {
       const targets=r.upgrade?upgradeTargets(r,champion,s,enemy):r.items;
       const ids = r.anyItem && (s.owned || []).some(id => targets.includes(id)) ? [] : targets;
-      add(ids, 26, why + (r.quest ? ': przedmiot do zadania' : ': ulepszony przedmiot'), !r.anyItem && !r.repeat);
+      // Ulepszenie lub zadanie dla przedmiotu innego typu obrażeń (np. IE u maga) nie przejmuje buildu.
+      const fitting = ids.filter(id => !offDamage(id));
+      if (fitting.length || !ids.length) add(fitting, 26, why + (r.quest ? ': przedmiot do zadania' : ': ulepszony przedmiot'), !r.anyItem && !r.repeat);
+      else {
+        const hint = hints.find(h => h.id === a.id);
+        if (hint) hint.offDamage = ids;
+      }
     }
   }
   return { bonuses, hints, unknown, excluded, fitsResource, conversion, repeat, upgrades,

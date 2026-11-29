@@ -6,6 +6,7 @@ const {synergies}=require('./augment-synergies');
 const {itemInteraction,resourceNoteFor}=require('./mayhem-interactions');
 const {itemFitsResource, itemGivesMana}=require('./itemrules');
 const {MAX_AUGMENTS}=require('./headliners');
+const {buildProfile,offDamageItem}=require('./mayhem-profile');
 const ruleFor=a=>rules[a?.api?.replace(/^ARAM_/,'')];
 
 // This compares evidenced build fit, not win rate or overall augment power.
@@ -31,6 +32,15 @@ function evaluateAugments(ids,{champion={},selection={},build={},game,pool='KIWI
       if(!hasTarget && !hasManaItem && (r.manaConversion || r.items?.length && r.items.every(item=>!itemFitsResource(item,game,champion.alias)))){
         card.score=-3;
         return card;
+      }
+    }
+    // Karta, która działa tylko z przedmiotem innego typu obrażeń (np. ulepszenie IE dla maga).
+    if((r.upgrade||r.quest)&&r.items?.length){
+      const profile=buildProfile(currentChampion,{conversion,owned:[...owned]});
+      const targets=r.upgrade?mayhem.upgradeTargets(r,currentChampion,selection,enemy):r.items;
+      if(targets.length&&!targets.some(item=>owned.has(item))&&targets.every(item=>offDamageItem(item,game,profile))){
+        warnings.push(`Działa z ${targets.slice(0,2).map(itemName).join(' / ')} — to przedmiot pod inny typ obrażeń niż Twoja postać.`);
+        card.score-=8;
       }
     }
     if(selection.headliner?.id==='heartsteel')warnings.push('HEARTSTEEL: ocena nie obejmuje dodatkowego modyfikatora karty.');

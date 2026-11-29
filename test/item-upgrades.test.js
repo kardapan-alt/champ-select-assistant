@@ -13,8 +13,19 @@ test('każde katalogowe ulepszenie przedmiotu ma konkretny cel widoczny przy aug
     const b=build('Ahri',[a.id]),r=rules[a.api.replace(/^ARAM_/,'')];
     const targets=upgradeTargets(r,data.champions.Ahri,{});
     assert.ok(targets.length,a.english);assert.ok(b.mayhem.hints[0].requiredItems.length,a.english);
-    assert.ok(b.items.some(i=>targets.includes(i.id)),a.english);
+    // Ulepszenie AD-owego przedmiotu (Collector, IE, Hydra…) nie wciąga go do buildu maga.
+    const off=targets.every(id=>{const c=game.items.get(id).categories;return c.includes('Damage')&&!c.includes('SpellDamage');});
+    if(off){
+      assert.ok(!b.items.some(i=>targets.includes(i.id)),a.english+' poza buildem Ahri');
+      assert.deepEqual(b.mayhem.hints[0].offDamage,targets);
+    }else assert.ok(b.items.some(i=>targets.includes(i.id)),a.english);
   }
+});
+
+test('ulepszenie przedmiotu innego typu obrażeń zostaje w buildzie, gdy przedmiot już kupiony',()=>{
+  const collector=catalog.find(a=>a.api.replace(/^ARAM_/,'')==='Upgrade_Collector').id;
+  assert.ok(build('Ahri',[collector],[6676]).items.some(i=>i.id===6676&&i.owned));
+  assert.ok(build('Jhin',[collector]).items.some(i=>i.id===6676),'strzelec AD nadal dostaje Collector');
 });
 
 test('Zoe z Upgrade Stormsurge dostaje ten item przed pozostałymi zakupami i nie dubluje kupionego',()=>{

@@ -26,7 +26,7 @@ function createDraftWatcher(show, enabled) {
   };
 }
 
-function createDesktop({ app, win, Tray, Menu, nativeImage, globalShortcut, screen, settings, saveSettings, log = () => {}, notify = () => {}, onViewMode=()=>{}, onBookmark=()=>{}, onShortcutChange=()=>{},
+function createDesktop({ app, win, Tray, Menu, nativeImage, globalShortcut, screen, settings, saveSettings, log = () => {}, notify = () => {}, onViewMode=()=>{}, onBookmark=()=>{}, onShortcutChange=()=>{}, onOverlayChange=()=>{},
   argv = process.argv, platform = process.platform, executable = process.execPath,
   portable = !!process.env.PORTABLE_EXECUTABLE_DIR }) {
   let tray = null;
@@ -198,6 +198,8 @@ function createDesktop({ app, win, Tray, Menu, nativeImage, globalShortcut, scre
         ...BOOKMARK_SHORTCUTS.map(s=>({label:s.label,type:'radio',checked:settings.bookmarkShortcut===s.value,click:()=>setBookmarkShortcut(s.value)})),
         {type:'separator'},{label:bookmarkError || 'Działa podczas meczu Solo/Duo',enabled:false},
       ]},
+      { label: 'Tier augmentów na kartach w grze (Mayhem)', type: 'checkbox', checked: settings.augmentOverlay !== false,
+        click: (item) => { settings.augmentOverlay = item.checked; saveSettings(); onOverlayChange(item.checked); menu(); } },
       { label: 'Pokazuj przy wyborze postaci', type: 'checkbox', checked: !!settings.autoPopup,
         click: (item) => { settings.autoPopup = item.checked; saveSettings(); menu(); } },
       { label: 'Uruchamiaj z Windowsem w tle', type: 'checkbox', enabled: canAutoStart,

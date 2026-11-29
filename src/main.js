@@ -34,6 +34,11 @@ const {WindowsOcr}=require('./windows-ocr');
 const windowsOcr=new WindowsOcr();
 const {AugmentClicks}=require('./augment-clicks');
 const augmentClicks=new AugmentClicks();
+const {AugmentOverlay}=require('./augment-overlay');
+let augmentOverlay=null;
+// Odznaki są widoczne tylko, gdy gra ma fokus, a karty były na ostatnich klatkach.
+const OVERLAY_FRESH_MS=1600;
+const overlayVisible=()=>settings.augmentOverlay!==false && augmentClicks.active() && !!loading?.overlayCardsAt && Date.now()-loading.overlayCardsAt<OVERLAY_FRESH_MS;
 const augmentOffers=require('./augment-offers');
 const {testOfferScreenshot}=require('./augment-screenshot');
 const screenshotOcr=new WindowsOcr();
@@ -379,6 +384,8 @@ async function tick() {
         }
       }
       if (loading) fetchPlayerStats(loading);
+      // ARAM/Mayhem: ponawiamy zestaw pod skład wroga do startu gry, jeśli pierwsza próba została pominięta lub się zmieniła.
+      if (loading && !loading.liveAt) autoExportItemSetForLoading();
       if (phase === 'InProgress') await syncLiveInventory();
       if (!loading) return;
       if (loading.liveStatus === 'live' && Date.now()-(loading.liveAt||0)>=6000) {
@@ -678,7 +685,8 @@ function finalWithEnemies(me,lane) {
         }
         if(comparison)for(const card of comparison.cards)card.activation=activationFor(card,{...costs,enemy,champion,offerSnapshot});
         build.mayhem.comparison=comparison?{...comparison,provisional:!current.stable,held:current.held,paused:!augmentClicks.active()}:null;
-      }
+        if(comparison)augmentOverlay?.update(shownCards,comparison);else augmentOverlay?.clear();
+      } else augmentOverlay?.clear();
     }
     const insightContext={key:`${loading.gameId||loading.sessionId}:${alias}:${currentMode}`,status:liveStatus,
       liveAt:loading.liveAt,enemiesAt:loading.enemiesAt,enemies:s.liveEnemies,inventory:s.liveInventory,
@@ -863,9 +871,17 @@ async function exportItemSet(alias, state = lastSelectState) {
   const build = buildFor(alias, state);
   const set = engine.itemSetFor(build, alias, state, game, data);
   const { me, url } = await itemSetsUrl();
-  const current = (await lcu.get(url)) || {};
+  // Bez poprawnego odczytu nie zapisujemy: PUT na pustej liście skasowałby zestawy z innych aplikacji.
+  const read = await lcu.request('GET', url);
+  if (!read.ok || !read.data || typeof read.data !== 'object') {
+    const err = new Error(`Klient nie udostępnił listy zestawów (${read.status}). Ponawiam.`);
+    err.transient = true;
+    throw err;
+  }
+  const current = read.data;
   const others = (current.itemSets || []).filter((s) => !String(s.title || '').startsWith(RUNE_PREFIX));
-  const body = { ...current, accountId: current.accountId || me.accountId, timestamp: Date.now(), itemSets: [...others, { ...set, uid: crypto.randomUUID() }] };
+  const uid = crypto.randomUUID();
+  const body = { ...current, accountId: current.accountId || me.accountId, timestamp: Date.now(), itemSets: [...others, { ...set, uid }] };
   const res = await lcu.request('PUT', url, body);
   if (!res.ok) {
     const message = (res.data && res.data.message) || '';
@@ -876,7 +892,17 @@ async function exportItemSet(alias, state = lastSelectState) {
       err.extra = { itemSetGroups: itemSetGroups(others) };
       throw err;
     }
-    throw new Error(message || `Klient odrzucił zestaw przedmiotów (${res.status})`);
+    const err = new Error(message || `Klient odrzucił zestaw przedmiotów (${res.status})`);
+    err.transient = res.status >= 500 || res.status === 404 || res.status === 409;
+    throw err;
+  }
+  // Klient potrafi odpowiedzieć 2xx i nie zapisać zestawu (np. tuż po zmianie fazy). Sprawdzamy, czy nasz zestaw jest na liście.
+  const check = await lcu.request('GET', url);
+  if (check.ok && Array.isArray(check.data?.itemSets) && !check.data.itemSets.some((x) => x.uid === uid || x.title === set.title)) {
+    const err = new Error('Klient nie zachował zestawu przedmiotów. Ponawiam zapis.');
+    err.transient = true;
+    log(`zestaw przedmiotów: brak zestawu po zapisie (${check.data.itemSets.length} zestawów)`);
+    throw err;
   }
   return { ok: true, name: set.title };
 }
@@ -885,9 +911,11 @@ async function exportItemSet(alias, state = lastSelectState) {
 let autoItemSet = { key: '', done: '', error: '' };
 const statsKey = (alias) => (settings.stats && stats.analyses[alias] ? stats.analyses[alias]._key : '');
 const autoItemSetView = () => ({ enabled: settings.autoItemSet, done: autoItemSet.done, error: autoItemSet.error, groups: autoItemSet.groups || null });
-async function runAutoItemSet(alias, state, key) {
-  if (!alias || key === autoItemSet.key) return;
-  const target = autoItemSet = { key, done: '', error: '' };
+const ITEM_SET_RETRIES = [1500, 4000, 9000];
+async function runAutoItemSet(alias, state, key, attempt = 0) {
+  if (!alias || (key === autoItemSet.key && !attempt)) return;
+  if (attempt && (autoItemSet.key !== key || autoItemSet.done)) return;
+  const target = autoItemSet = { key, done: '', error: '', attempt };
   try {
     const result = await choiceWrites(() => {
       const active = lastState?.status === 'champselect' || (lastState?.status === 'loading-screen' && isAram(currentMode));
@@ -899,7 +927,10 @@ async function runAutoItemSet(alias, state, key) {
   } catch (err) {
     target.error = String(err && err.message || err);
     target.groups = (err.extra && err.extra.itemSetGroups) || null;
-    log(`auto-zestaw: ${target.error}`);
+    log(`auto-zestaw: ${target.error}${attempt ? ` (próba ${attempt + 1})` : ''}`);
+    // Chwilowe błędy klienta (5xx, brak listy, zestaw nie zapisany) ponawiamy kilka razy dla tego samego draftu.
+    if (err.transient && attempt < ITEM_SET_RETRIES.length)
+      setTimeout(() => { if (autoItemSet === target) runAutoItemSet(alias, state, key, attempt + 1); }, ITEM_SET_RETRIES[attempt]);
   }
   if (target === autoItemSet && lastState?.status === 'champselect') send({ ...lastState, autoItemSet: autoItemSetView() });
 }
@@ -1388,6 +1419,8 @@ ipcMain.handle('augment-screen-source',wrap(async matchKey=>{
     // invalidate new card geometry just verified in compact view.
     if(event.type==='focus'&&!event.focused&&offerTracker.paused)return;
     if(event.type==='down'){
+      // Klik w grze (wybór, przerzut) chowa odznaki do następnej klatki z kartami.
+      loading.overlayCardsAt=0;augmentOverlay?.tick();
       const visible=display.presented||display.candidate;
       const slot=visible && event.at>=visible.at && event.at-visible.at<augmentOffers.OFFER_HOLD_MS
         ?offerHistory.rerollSlot(visible.cards.map(c=>c.rect),event,visible.aspect):-1;
@@ -1437,6 +1470,8 @@ function stopVisionWorkers(keepDisplay=false){
     loading.offerDisplay?.clear();loading.recoveryOffer=null;loading.offerWasOnScreen=false;loading.visionMissed=false;
   }
   visionToken='';visionConsensus.reset();headlinerConsensus.reset();
+  if(loading)loading.overlayCardsAt=0;
+  augmentOverlay?.clear();
   windowsOcr.stop();augmentClicks.stop();offerTracker.reset();
   if(win&&!win.isDestroyed())win.webContents.setBackgroundThrottling(true);
 }
@@ -1549,6 +1584,9 @@ async function readAutomaticAugment(input,state){
     const gesture=offerTracker.pending?.cards;
     const id=canTrack?offerTracker.observe({...detected,grid,at:input.at,aspect,active:true,readMs}):null;
     display.observe(cards,input.at,aspect,grid);
+    if(detected.cards?.length===3&&detected.cards.every(c=>c.id))loading.overlayCardsAt=input.at;
+    else if(!cards)loading.overlayCardsAt=0;
+    augmentOverlay?.tick();
     if(display.uiKey!==uiKey)loadingDirty=true;
     if(!focusedNow){
       const confirmed=display.current;
@@ -1776,7 +1814,10 @@ app.whenReady().then(() => {
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
+  augmentOverlay = new AugmentOverlay({ BrowserWindow, screen:require('electron').screen, log,
+    rect:()=>augmentClicks.rect, visible:overlayVisible });
   desktop = createDesktop({ app, win, Tray, Menu, nativeImage, globalShortcut, screen:require('electron').screen,settings,
+    onOverlayChange:enabled=>augmentOverlay?.setEnabled(enabled),
     onBookmark:markReplayMoment,
     onShortcutChange:()=>{if(lastState && desktop)send(lastState);},
     onViewMode:compact=>win.webContents.send('view-mode',compact),

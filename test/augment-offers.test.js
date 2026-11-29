@@ -365,3 +365,14 @@ test('odczyt 2/3 zapisuje kliknięcie tylko w rozpoznaną kartę',()=>{
     assert.equal(observe(3100,null,cleanGrid()),slot===1?null:ids[slot]);
   }
 });
+
+test('klik, który przywraca fokus gry prosto na kartę, zapisuje wybór z odświeżonej oferty',()=>{
+  const {t,cards,observe,input}=trackerFixture();
+  t.input({type:'focus',focused:false,at:1800});
+  t.preview(cards,ids,2300);
+  // Obserwator wysyła fokus i naciśnięcie z tej samej iteracji (ten sam znacznik czasu).
+  t.input({type:'focus',focused:true,at:2600});
+  input('down',2600);input('up',2680);
+  assert.equal(observe(2950,null,cleanGrid()),null);
+  assert.equal(observe(3500,null,cleanGrid()),ids[0]);
+});

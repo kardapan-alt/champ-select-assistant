@@ -32,9 +32,12 @@ const SITUATIONS = [
     key: 'heal',
     short: 'leczenie',
     champions: ['Aatrox', 'Soraka', 'Yuumi', 'Warwick', 'Vladimir', 'Sylas', 'Fiddlesticks', 'Swain', 'DrMundo', 'Nami', 'Sona', 'Briar', 'Illaoi', 'Olaf', 'Volibear', 'Maokai', 'Seraphine', 'Milio', 'Viego', 'Gwen', 'Trundle', 'Kayn', 'Taric', 'Zac', 'Senna', 'Renata'],
-    // Najmocniej leczący: wystarczy jeden, żeby antyleczenie było obowiązkowe.
+    // Mocno leczący liczą się podwójnie, a ci, dla których leczenie jest sednem postaci, potrójnie.
+    // Sam Swain czy Warwick to wskazówka (antyleczenie jako komponent/sytuacyjnie), nie rush;
+    // sama Soraka albo Swain + drugi leczący to już przedmiot przyspieszony w buildzie.
     heavy: ['Soraka', 'Yuumi', 'Aatrox', 'Vladimir', 'DrMundo', 'Warwick', 'Sylas', 'Fiddlesticks', 'Swain', 'Briar', 'Illaoi'],
-    levels: [1, 2],
+    extreme: ['Soraka', 'Yuumi', 'Vladimir', 'DrMundo'],
+    levels: [1, 3],
     problem: (names, many) => `${names} ${many ? 'mają' : 'ma'} mocne leczenie`,
     answer: 'Antyleczenie (Grievous Wounds) obcina ich leczenie o 40%. Kupcie je wcześnie, choćby jako komponent.',
     items: { tank: [3075], fighter: [6609], assassin: [6609], adc: [3033], mage: [3165], support: [3165] },
@@ -127,7 +130,8 @@ function detectSituations(enemies, poolKey, exists = () => true) {
     const who = enemies.filter((e) => set.has(norm(e.alias)) || (s.byTrait && (e.traits || []).includes(s.byTrait)));
     if (!who.length) continue;
     const heavy = s.heavy ? who.filter((e) => s.heavy.map(norm).includes(norm(e.alias))).length : 0;
-    const weight = who.length + heavy;
+    const extreme = s.extreme ? who.filter((e) => s.extreme.map(norm).includes(norm(e.alias))).length : 0;
+    const weight = who.length + heavy + extreme;
     const [hint, strong] = s.levels;
     if (weight < hint) continue;
     const level = weight >= strong ? 2 : 1;
