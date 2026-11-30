@@ -204,13 +204,11 @@ function adaptation(selection, champion, context = {}) {
     if ((r?.items||r?.spellbladeUpgrade) && !overridden && !(s.completed || []).includes(a.id)) {
       const targets=r.upgrade?upgradeTargets(r,champion,s,enemy):r.items;
       const ids = r.anyItem && (s.owned || []).some(id => targets.includes(id)) ? [] : targets;
-      // Ulepszenie lub zadanie dla przedmiotu innego typu obrażeń (np. IE u maga) nie przejmuje buildu.
-      const fitting = ids.filter(id => !offDamage(id));
-      if (fitting.length || !ids.length) add(fitting, 26, why + (r.quest ? ': przedmiot do zadania' : ': ulepszony przedmiot'), !r.anyItem && !r.repeat);
-      else {
-        const hint = hints.find(h => h.id === a.id);
-        if (hint) hint.offDamage = ids;
-      }
+      // Wybrane ulepszenie działa tylko ze swoim przedmiotem, więc trafia on do buildu także wtedy,
+      // gdy to inny typ obrażeń (np. Stormsurge u Jhina). Ostrzeżenie daje ocena karty przed wyborem.
+      add(ids, 26, why + (r.quest ? ': przedmiot do zadania' : ': ulepszony przedmiot'), !r.anyItem && !r.repeat);
+      const hint = hints.find(h => h.id === a.id);
+      if (hint && ids.length && ids.every(id => offDamage(id))) hint.offDamage = ids;
     }
   }
   return { bonuses, hints, unknown, excluded, fitsResource, conversion, repeat, upgrades,

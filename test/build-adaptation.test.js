@@ -47,12 +47,10 @@ test('posiadane przebicie pancerza nie blokuje kolejnej odpowiedzi na stackując
   assert.ok(b.items.some(i=>i.id===6694&&i.priority),'Serylda po Black Cleaver');
 });
 
-test('augment z AD-owym przedmiotem nie przerabia buildu maga, a karta dostaje niską ocenę',()=>{
-  const collector=card('Upgrade_Collector'),ie=card('Upgrade_IE');
-  for(const aug of [collector,ie]){
-    const b=build('Ahri',{mode:'mayhem',augments:[aug]});
-    assert.ok(!b.items.some(i=>[6676,3031].includes(i.id)),'bez Collectora/IE u Ahri');
-  }
+test('karta z przedmiotem innego typu obrażeń dostaje niską ocenę, a po wyborze jej przedmiot jest w buildzie',()=>{
+  const collector=card('Upgrade_Collector');
+  assert.ok(build('Ahri',{mode:'mayhem',augments:[collector]}).items.some(i=>i.id===6676),'wybrany augment = Collector w buildzie');
+  assert.ok(build('Jhin',{mode:'mayhem',augments:[card('Upgrade_Stormsurge')]}).items.some(i=>i.id===4646),'Jhin ze Stormsurge');
   const champion=engine.champInfo('Ahri',game,data);
   const offer=[collector,card('IceCold'),card('Twinfire')];
   const cmp=compareAugments(offer,{champion,selection:{augments:[],owned:[],completed:[],effects:{}},build:build('Ahri',{mode:'mayhem'}),game,pool:'KIWI',enemy:{}});

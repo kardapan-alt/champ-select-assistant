@@ -15,10 +15,9 @@ test('każde katalogowe ulepszenie przedmiotu ma konkretny cel widoczny przy aug
     assert.ok(targets.length,a.english);assert.ok(b.mayhem.hints[0].requiredItems.length,a.english);
     // Ulepszenie AD-owego przedmiotu (Collector, IE, Hydra…) nie wciąga go do buildu maga.
     const off=targets.every(id=>{const c=game.items.get(id).categories;return c.includes('Damage')&&!c.includes('SpellDamage');});
-    if(off){
-      assert.ok(!b.items.some(i=>targets.includes(i.id)),a.english+' poza buildem Ahri');
-      assert.deepEqual(b.mayhem.hints[0].offDamage,targets);
-    }else assert.ok(b.items.some(i=>targets.includes(i.id)),a.english);
+    // Wybrane ulepszenie wciąga swój przedmiot także przy innym typie obrażeń; podpowiedź to oznacza.
+    assert.ok(b.items.some(i=>targets.includes(i.id)),a.english);
+    if(off)assert.deepEqual(b.mayhem.hints[0].offDamage,targets);
   }
 });
 
