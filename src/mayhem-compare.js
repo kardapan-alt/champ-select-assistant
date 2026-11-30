@@ -106,14 +106,14 @@ function gradeFor(card){
 }
 function compareAugments(ids,context){
   const pool=context?.pool||'KIWI';
-  if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!byId.get(id)?.pools.includes(pool)))return null;
+  if(!Array.isArray(ids)||![3,4].includes(ids.length)||new Set(ids).size!==ids.length||ids.some(id=>!byId.get(id)?.pools.includes(pool)))return null;
   return evaluateAugments(ids,context);
 }
 // Niepełna oferta (OCR nie odczytał jednej karty): ocena znanych kart w kolejności z gry,
 // a w miejscu nieodczytanej karty pusta pozycja. Bez „polecanego”, bo nie znamy całej trójki.
 function compareKnown(ids,context){
   const pool=context?.pool||'KIWI';
-  if(!Array.isArray(ids)||ids.length!==3)return null;
+  if(!Array.isArray(ids)||![3,4].includes(ids.length))return null;
   const known=ids.filter(id=>id!=null);
   if(known.length<2||new Set(known).size!==known.length||known.some(id=>!byId.get(id)?.pools.includes(pool)))return null;
   const rated=evaluateAugments(known,context).cards;

@@ -1,3 +1,5 @@
+// Oferta ma zwykle 3 karty, a np. Jhin w Mayhem dostaje 4.
+function offerPositionLabel(i,n){return n===3?['Lewa','Środkowa','Prawa'][i]:`${i+1}. od lewej`;}
 function augmentGrade(rating){
   return `<div class="augment-rating" title="${esc(rating?.reason||'Brak wystarczających danych do oceny dopasowania.')}" aria-label="Ocena dopasowania ${esc(rating?.grade||'brak')}"><span>Ocena dla Ciebie</span><strong class="grade-${esc(rating?.grade||'none')}">${esc(rating?.grade||'—')}</strong></div>`;
 }
@@ -45,7 +47,7 @@ function mayhemOfferDock(m,compact=false){
   if(comparison){
     if(compact){
       cards=`<section class="augment-comparison" aria-label="Trzy karty augmentów"><div class="offer-heading"><b>Trzy karty do wyboru</b><span>${offerOrderLabel(comparison)}</span></div>
-        <div class="augment-offer-grid">${comparison.cards.map((c,i)=>`<article class="augment-offer" data-offer-id="${c.id}"><div class="offer-position">${['Lewa','Środkowa','Prawa'][i]}</div><b>${esc(c.name)}</b>${c.english&&c.english!==c.name?`<small>${esc(c.english)}</small>`:''}${augmentGrade({grade:c.grade,reason:c.warnings[0]||c.reasons[0]})}${activationView(c.activation)}</article>`).join('')}</div></section>`;
+        <div class="augment-offer-grid">${comparison.cards.map((c,i)=>`<article class="augment-offer" data-offer-id="${c.id}"><div class="offer-position">${offerPositionLabel(i,comparison.cards.length)}</div><b>${esc(c.name)}</b>${c.english&&c.english!==c.name?`<small>${esc(c.english)}</small>`:''}${augmentGrade({grade:c.grade,reason:c.warnings[0]||c.reasons[0]})}${activationView(c.activation)}</article>`).join('')}</div></section>`;
     }else cards=augmentComparison(comparison);
   }
   if(!cards && m.missedOffer)cards=missedOfferView(m.missedOffer);
@@ -101,7 +103,7 @@ function augmentComparison(comparison){
   const status={strong:'Dużo synergii',fit:'Pasuje do buildu',conditional:'Warunkowe',independent:'Efekt niezależny od buildu',unknown:'Brak oceny',conflict:'Konflikt',selected:'Już wybrany'};
   return `<section class="augment-comparison" aria-label="Porównanie oferowanych augmentów"><div class="offer-heading"><b>Trzy karty do wyboru</b><span>${offerOrderLabel(comparison)}</span></div>
     <div class="augment-offer-grid">${comparison.cards.map((c,i)=>`<article class="augment-offer ${c.recommended?'recommended':''}" data-offer-id="${c.id}">
-      <div class="offer-position">${['Lewa','Środkowa','Prawa'][i]} · ${esc(c.recommended?'Najwięcej synergii':status[c.status]||status.unknown)}</div>
+      <div class="offer-position">${offerPositionLabel(i,comparison.cards.length)} · ${esc(c.recommended?'Najwięcej synergii':status[c.status]||status.unknown)}</div>
       <b title="${esc(c.english)}">${esc(c.name)}</b>
       ${augmentGrade({grade:c.grade,reason:c.warnings[0]||c.reasons[0]})}
       ${activationView(c.activation)}
