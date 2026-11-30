@@ -47,7 +47,7 @@ class AugmentTrace {
     if (!Number.isSafeInteger(at)) return;
     const recent = this.lastOfferAt>0 && at-this.lastOfferAt<10000;
     if (event==='offer') {
-      if (!Array.isArray(ids) || ids.length!==3) return;
+      if (!Array.isArray(ids) || ![3,4].includes(ids.length)) return;
       this.rerollAt = null;
       // A lost title in one frame isn't a new rotation.
       const changed = ids.some((value,i)=>value && value!==this.ids[i]);
@@ -65,7 +65,7 @@ class AugmentTrace {
         || !Number.isSafeInteger(titleCount) || titleCount<=this.bestTitleCount)return;
       this.bestTitleCount=titleCount;
     } else if ((event==='waiting' || event==='focus' || event==='dropout') && !recent) return;
-    const card = Number.isInteger(slot) && slot>=1 && slot<=3 ? positions[slot-1]+' karta' : '';
+    const card = Number.isInteger(slot) && slot>=1 && slot<=4 ? (this.ids.length===4 ? `${slot}. karta od lewej` : positions[slot-1]+' karta') : '';
     const name = id ? this.nameOf(id) : '';
     const target = [card,name].filter(Boolean).join(' · ');
     let message;

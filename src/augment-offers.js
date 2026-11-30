@@ -131,7 +131,9 @@ async function readOfferOcr(ocr,input,grid){
   const result=await ocr.read(input.png);
   if(!input.titlePng || !result?.layouts || !grid?.valid)return result;
   const crop=offerCrop(input.width,input.height);
-  if(!cardBounds(grid,{x:.499,y:.404,w:.002,h:.02},.192*crop.w))return result;
+  // Środkowa karta (3 karty) albo karta tuż obok środka (4 karty, np. Jhin).
+  const gap=.192*crop.w;
+  if(![.499,.499-gap/2].some(x=>cardBounds(grid,{x,y:.404,w:.002,h:.02},gap)))return result;
   const band=offerTitleBand(result.height);
   const titles=await ocr.read(input.titlePng);
   if(!titles?.layouts || titles.width!==result.width || titles.height!==band.height)return {...result,titleBandAttempted:true};
@@ -139,43 +141,70 @@ async function readOfferOcr(ocr,input,grid){
   return {...result,titleBandAttempted:true,offerLayouts:[...aligned,...result.layouts]};
 }
 
+// Zwykle oferta ma 3 karty, ale np. Jhin w Mayhem dostaje 4. Karty są w równych odstępach
+// i wyśrodkowane w oknie, co rozróżnia układy 3 i 4 kart nawet przy części odczytanych tytułów.
+const OFFER_SIZES=[4,3];
+const centered=(center)=>Math.abs(center-.5)<=.06;
 function detectOffer(result,grid,catalog,pool){
   if(!grid?.valid||!result?.width||!result?.height)return {cards:null,candidates:[]};
   const candidates=titleCandidates(result,catalog,pool).sort((a,b)=>a.x-b.x),matches=[];
-  for(let i=0;i<candidates.length-2;i++)for(let j=i+1;j<candidates.length-1;j++)for(let k=j+1;k<candidates.length;k++){
-    const t=[candidates[i],candidates[j],candidates[k]],centers=t.map(r=>r.x+r.w/2),g1=centers[1]-centers[0],g2=centers[2]-centers[1];
-    if(new Set(t.map(r=>r.id)).size!==3||g1<.10||g1>.34||Math.abs(g1-g2)>g1*.16||Math.abs((centers[0]+centers[2])/2-.5)>.12
-      ||Math.max(...t.map(r=>r.y))-Math.min(...t.map(r=>r.y))>.045)continue;
-    const cards=t.map(r=>({id:r.id,rect:cardBounds(grid,r,(g1+g2)/2)}));
-    if(cards.some(c=>!c.rect)||Math.max(...cards.map(c=>c.rect.y))-Math.min(...cards.map(c=>c.rect.y))>.035
-      ||Math.max(...cards.map(c=>c.rect.h))-Math.min(...cards.map(c=>c.rect.h))>.06)continue;
-    if(!matches.some(m=>signature(m)===signature(cards)))matches.push(cards);
+  const mid=r=>r.x+r.w/2;
+  for(const size of OFFER_SIZES){
+    for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++){
+      const gap=mid(candidates[j])-mid(candidates[i]);
+      if(gap<.10||gap>.34)continue;
+      const t=[candidates[i],candidates[j]];
+      for(let n=2;n<size;n++){
+        const want=mid(candidates[i])+n*gap;
+        const next=candidates.find(c=>Math.abs(mid(c)-want)<=gap*.16&&Math.abs(c.y-candidates[i].y)<=.045);
+        if(!next)break;
+        t.push(next);
+      }
+      if(t.length!==size)continue;
+      const centers=t.map(mid),gaps=centers.slice(1).map((c,k)=>c-centers[k]);
+      if(new Set(t.map(r=>r.id)).size!==size||gaps.some(g=>Math.abs(g-gaps[0])>gaps[0]*.16)||!centered((centers[0]+centers.at(-1))/2)
+        ||Math.max(...t.map(r=>r.y))-Math.min(...t.map(r=>r.y))>.045)continue;
+      const avg=gaps.reduce((a,b)=>a+b,0)/gaps.length;
+      const cards=t.map(r=>({id:r.id,rect:cardBounds(grid,r,avg)}));
+      if(cards.some(c=>!c.rect)||Math.max(...cards.map(c=>c.rect.y))-Math.min(...cards.map(c=>c.rect.y))>.035
+        ||Math.max(...cards.map(c=>c.rect.h))-Math.min(...cards.map(c=>c.rect.h))>.06)continue;
+      if(!matches.some(m=>signature(m)===signature(cards)))matches.push(cards);
+    }
+    if(matches.length)break;
   }
   return {cards:matches.length===1?matches[0]:null,candidates,
     partial:matches.length===0 ? detectPair(candidates,grid) : null};
 }
 
-// Project the missing title onto a real third card. Two adjacent titles can
-// belong to slots 0/1 or 1/2, so require one unambiguous three-rim layout.
+// Brakujące tytuły rzutujemy na prawdziwe karty: dwa odczytane tytuły mogą należeć do różnych
+// pozycji w układzie 3 lub 4 kart, więc wymagamy jednego jednoznacznego układu z ramkami wszystkich kart.
 function detectPair(candidates,grid){
   const matches=new Map();
   for(let i=0;i<candidates.length;i++)for(const right of candidates.slice(i+1)){
     const left=candidates[i],a=left.x+left.w/2,b=right.x+right.w/2;
     if(left.id===right.id || Math.abs(left.y-right.y)>.035)continue;
-    for(const [first,second] of [[0,1],[1,2],[0,2]]){
-      const gap=(b-a)/(second-first),mid=a+(1-first)*gap;
-      if(gap<.10||gap>.34||Math.abs(mid-.5)>.08)continue;
-      const slots=[0,1,2].map(slot=>{
-        const title=slot===first?left:slot===second?right:{x:mid+(slot-1)*gap-.001,y:left.y,w:.002,h:left.h};
+    for(const size of OFFER_SIZES)for(let first=0;first<size;first++)for(let second=first+1;second<size;second++){
+      const gap=(b-a)/(second-first),center=a+((size-1)/2-first)*gap;
+      if(gap<.10||gap>.34||!centered(center))continue;
+      const slots=Array.from({length:size},(_,slot)=>{
+        const title=slot===first?left:slot===second?right:{x:center+(slot-(size-1)/2)*gap-.001,y:left.y,w:.002,h:left.h};
         return {id:title.id||null,rect:cardBounds(grid,title,gap)};
       });
       if(slots.some(s=>!s.rect))continue;
       const aligned=slots.every(({rect:r})=>Math.abs(r.y-slots[0].rect.y)<.035&&Math.abs(r.h-slots[0].rect.h)<.06
         &&Math.abs(r.w-slots[0].rect.w)<gap*.12);
       if(!aligned)continue;
-      // Reject conflicting names in the same title band, including a duplicate
-      // in the unknown slot. It is unsafe to assign that slot by interpolation.
-      if(candidates.some(t=>Math.abs(t.y-left.y)<.035&&slots.some(s=>s.id!==t.id&&inside({x:t.x+t.w/2,y:t.y+t.h/2},s.rect))))continue;
+      // Inny tytuł w tym samym pasie wewnątrz którejś karty (także duplikat w nieznanym miejscu)
+      // oznacza, że przypisanie przez interpolację jest niebezpieczne — chyba że to trzeci odczytany tytuł.
+      const known=candidates.filter(t=>Math.abs(t.y-left.y)<.035&&t!==left&&t!==right);
+      let conflict=false;
+      for(const t of known){
+        const index=slots.findIndex(s=>inside({x:t.x+t.w/2,y:t.y+t.h/2},s.rect));
+        if(index<0)continue;
+        if(slots[index].id===null&&!slots.some(s=>s.id===t.id))slots[index]={...slots[index],id:t.id};
+        else if(slots[index].id!==t.id){conflict=true;break;}
+      }
+      if(conflict)continue;
       matches.set(signature(slots),slots);
       if(matches.size>1)return null;
     }
@@ -192,7 +221,7 @@ function observePartial(previous,cards,at,freshness){
   return same ? {...previous,cards,at,stable:true,full:null,absent:0} : {cards,at,token:at,stable:false,filled:null};
 }
 function filledCards(partial){
-  return partial?.stable && partial.filled ? partial.cards.map(c=>c.id?c:{...c,id:partial.filled}) : null;
+  return partial?.stable && partial.filled && partial.cards.filter(c=>!c.id).length===1 ? partial.cards.map(c=>c.id?c:{...c,id:partial.filled}) : null;
 }
 // A readable game window can offer new cards while the compact assistant has keyboard focus.
 // This state drives presentation only. Click validation uses OfferTracker.

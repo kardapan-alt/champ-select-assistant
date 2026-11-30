@@ -18,7 +18,7 @@ function historyOfferView(offer, previewId) {
   const positions = ['Lewa','Środkowa','Prawa'];
   return `<summary><b>${esc(when)}</b> · ${esc(status)}</summary>
     <div class="offer-history-cards">${offer.cards.map((c,i)=>`<button type="button" data-history-card="${c.id}" aria-pressed="${c.id===card.id}">
-      <small>${positions[i]}${c.id===offer.picked?' · Wybrana':''}</small><b>${esc(c.name)}</b>${c.english!==c.name?`<small lang="en">${esc(c.english)}</small>`:''}</button>`).join('')}</div>
+      <small>${offerPositionLabel(i,offer.cards.length)}${c.id===offer.picked?' · Wybrana':''}</small><b>${esc(c.name)}</b>${c.english!==c.name?`<small lang="en">${esc(c.english)}</small>`:''}</button>`).join('')}</div>
     <div data-history-plan>${offerPlanView(offer,card)}</div>
     <p class="note">${offer.inventory==='live'?'Porównanie z ekwipunkiem i ustawieniami z chwili odczytu.':offer.inventory==='manual'?'Porównanie z ręcznie ustawionym ekwipunkiem z chwili odczytu.':'Brak danych do przeliczenia zakupów w chwili odczytu.'}</p>
     ${!offer.replacedBy && !['screen','confirmed'].includes(offer.source) ? `<div class="actions">

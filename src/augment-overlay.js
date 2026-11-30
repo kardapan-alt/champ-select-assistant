@@ -11,7 +11,7 @@ const GRADE_COLORS={S:'#ff9f1c',A:'#3ddc84',B:'#4aa8ff',C:'#b0b7c3',D:'#9aa0a6',
 // Karty mają prostokąty znormalizowane do okna gry (0..1), tak jak w odczycie OCR.
 // Zwraca odznaki w pikselach okna nakładki (DIP), wyśrodkowane nad górną krawędzią karty.
 function layoutBadges(cards,comparison,size){
-  if(!Array.isArray(cards)||cards.length!==3||!comparison?.cards||comparison.cards.length!==3)return [];
+  if(!Array.isArray(cards)||![3,4].includes(cards.length)||!comparison?.cards||comparison.cards.length!==cards.length)return [];
   if(!size||!(size.width>0)||!(size.height>0))return [];
   return cards.map((card,i)=>{
     const rating=comparison.cards[i],r=card?.rect;

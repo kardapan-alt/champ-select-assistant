@@ -1412,7 +1412,7 @@ function visionStatus(status,error=null) {
 // Dwie odczytane karty i jedna nieczytelna: odznaki dla znanych, „?” nad trzecią.
 function showPartialOverlay(current,s,alias,build){
   const cards=current?.cards;
-  if(!augmentOverlay||!cards||cards.length!==3||cards.filter(c=>c.id).length<2)return augmentOverlay?.clear();
+  if(!augmentOverlay||!cards||![3,4].includes(cards.length)||cards.filter(c=>c.id).length<2)return augmentOverlay?.clear();
   try{
     const enemy=engine.teamProfile(s.enemies.filter(e=>e.championId).map(e=>engine.champInfo(game.championsById.get(e.championId)?.alias,game,data)));
     const partial=compareKnown(cards.map(c=>c.id||null),{champion:engine.champInfo(alias,game,data),selection:s.mayhem,build,game,pool:s.mayhemPool,enemy});
@@ -1635,7 +1635,7 @@ async function readAutomaticAugment(input,state){
     const id=canTrack?offerTracker.observe({...detected,grid,at:input.at,aspect,active:true,readMs}):null;
     display.observe(cards,input.at,aspect,grid,detected.candidates);
     const shown=display.current;
-    const readable=list=>list?.length===3&&list.filter(c=>c.id).length>=2;
+    const readable=list=>[3,4].includes(list?.length)&&list.filter(c=>c.id).length>=2;
     if(readable(cards)||shown&&!shown.held&&shown.at===input.at&&readable(shown.cards))loading.overlayCardsAt=input.at;
     else if(!cards&&!shown)loading.overlayCardsAt=0;
     augmentOverlay?.tick();

@@ -6,7 +6,7 @@ const {MAX_AUGMENTS} = require('./headliners');
 const { byId: catalog } = require('./augment-catalog');
 
 function validOffer(ids, pool) {
-  return Array.isArray(ids) && ids.length === 3 && new Set(ids).size === 3
+  return Array.isArray(ids) && [3,4].includes(ids.length) && new Set(ids).size === ids.length
     && ids.every(id => catalog.get(id)?.pools.includes(pool));
 }
 const sameCards = (a, b) => a?.length === b?.length && a?.every((id, i) => id === b[i]);
